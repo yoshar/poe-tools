@@ -16,7 +16,7 @@ TOOLS = [
     {
         "slug": "garish-power",
         "name": "The Garish Power",
-        "summary": "Is turning in 4 cards for a random unique jewel worth more than selling the cards?",
+        "summary": "Is turning in The Garish Power worth it?",
     },
 ]
 
