@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Kingsmarch Shipping · PoE Tools{% endblock %}
+{% block content %}
+<h1>Kingsmarch Shipping</h1>
+
+{% if not data %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<form id="controls" class="controls km-controls" autocomplete="off">
+  <label for="value">Shipment value
+    <input id="value" name="value" inputmode="decimal" value="{{ '{:,}'.format(data.shipment_value) }}"
+           aria-describedby="value-help">
+  </label>
+  <div class="km-presets" role="group" aria-label="Common shipment sizes">
+    <button type="button" data-value="1000000">1m</button>
+    <button type="button" data-value="4000000" title="Tattoo cap: 40 tattoos">4m</button>
+    <button type="button" data-value="10000000">10m</button>
+    <button type="button" data-value="40000000" title="Runegraft cap: 100 runegrafts">40m</button>
+  </div>
+  <p id="value-help" class="small muted km-help">Raw value of the crops and bars you send. Dust and quota bonuses don't add runegrafts or tattoos.</p>
+</form>
+<p class="small muted" id="summary"></p>
+
+<section id="verdict" aria-live="polite"></section>
+
+<h2>Every port at this size</h2>
+<div class="km-legend small" aria-hidden="true">
+  <span><i class="sw sw-rest"></i>Rest of the pool</span>
+  <span><i class="sw sw-top"></i>Most valuable drop</span>
+  <span><i class="sw-range"></i>Most shipments land in this range (10th to 90th percentile)</span>
+  <span><i class="sw-mid"></i>Typical shipment</span>
+</div>
+<div id="chart" class="km-chart"></div>
+<details class="km-numbers">
+  <summary>Show as a table</summary>
+  <div class="table-wrap">
+  <table id="compare" class="sortable">
+    <thead><tr>
+      <th data-key="name">Port</th><th data-key="reward">Gives</th><th data-key="drops" class="num">Drops</th>
+      <th data-key="ev_shipment" class="num">Expected (div)</th><th data-key="typical" class="num">Typical (div)</th>
+      <th data-key="high" class="num">Good day (div)</th><th data-key="ev_per_million" class="num">Per 1m value (div)</th>
+      <th data-key="ev_per_drop" class="num">Per drop (c)</th><th data-key="top_chance" class="num">Best drop chance</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+</details>
+
+<h2 id="port-heading">What each port gives</h2>
+<div class="km-tabs" role="tablist" aria-label="Port">
+  {% for group, names in [("Runegraft ports", ports[:3]), ("Tattoo ports", ports[3:])] %}
+  <div class="km-tabgroup"><span class="small muted">{{ group }}</span>
+    <div class="km-tabrow">{% for p in names %}<button type="button" role="tab" data-port="{{ p }}">{{ p }}</button>{% endfor %}</div>
+  </div>
+  {% endfor %}
+</div>
+<div id="port-panel"></div>
+
+<h2>What each thing you send gets you</h2>
+<p class="small muted">Every resource adds its value to the runegraft or tattoo count, whatever the port. Beyond that, crops
+  decide the gear you get back and ores decide the currency.</p>
+<div class="table-wrap"><table id="matrix" class="km-matrix"></table></div>
+
+<h2>Rules of thumb</h2>
+<ul class="km-rules">
+  <li><b>Smelt every ore into bars.</b> A bar is worth about 4x its ore in shipment value (Orichalcum the most, 4.4x) and counts 5x toward port quotas.</li>
+  <li><b>Send at least two kinds of ore or bar.</b> With only one kind, currency rewards stop at 500 items instead of 800.</li>
+  <li><b>Pick crops for the gear or the quota, not for runegrafts or tattoos.</b> Every crop yields about the same value per hour, and value is all that sets the count. A port quota adds a 20 to 100% bonus toward the quota and a unique when you finish it.</li>
+  <li><b>Size the shipment to the cap.</b> Tattoos stop at 40 (about 4m value) and runegrafts at 100 (about 40m). Past the cap, extra value only rerolls drops, 3 into 1.</li>
+  <li><b>Dust</b> boosts gear and currency but never the runegraft or tattoo count.</li>
+</ul>
+
+<ul class="notes small muted">
+  <li>Mechanics from the PoE Wiki's <a href="https://www.poewiki.net/wiki/Kingsmarch" target="_blank" rel="noopener">Kingsmarch</a> page. About one runegraft per 400k value and one tattoo per 100k value, counted linearly.</li>
+  <li>Drop weights: runegrafts from the wiki's <a href="https://www.poewiki.net/wiki/Runegraft" target="_blank" rel="noopener">Runegraft</a> page (a 3.28 sample of 30,333), tattoos from the <a href="https://www.poewiki.net/wiki/Tattoo" target="_blank" rel="noopener">Tattoo</a> page. Weights for Journey tattoos and Runegraft of the Angler are guesses. They're kept per patch in Admin.</li>
+  <li>Kalguur and Moti Aro always keep at least 10% risk. Expected values take off the average loss when a risk event hits (about two thirds of the shipment). The other ports assume a full rank 5 crew at 0% risk.</li>
+  <li>Typical and good-day values come from simulating {{ "{:,}".format(simulations) }} shipments. A price is flagged ⚠ when it trades less than {{ "{:,.0f}".format(low_volume) }}c a day on poe.ninja.</li>
+</ul>
+<script id="initial" type="application/json">{{ data | tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('kingsmarch.js') }}"></script>{% endblock %}

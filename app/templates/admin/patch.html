@@ -71,4 +71,44 @@
   <input name="note" placeholder="Note (optional)">
   <button type="submit">Add</button>
 </form>
+
+<h2 id="kingsmarch">Kingsmarch port pools ({{ patch.kingsmarch_rewards|length }})</h2>
+<p class="muted small">The runegrafts and tattoos each port can give, with relative drop weights (only the ratio
+  within a port matters). Names must match poe.ninja exactly. Items several ports give need one row per port.</p>
+{% if previous %}
+<p class="muted">Changes since {{ previous.name }}:
+  {% if not km_diff.added and not km_diff.removed %}none.{% endif %}
+  {% for n in km_diff.added %}<span class="tag add">+ {{ n }}</span>{% endfor %}
+  {% for n in km_diff.removed %}<span class="tag del">&minus; {{ n }}</span>{% endfor %}
+</p>
+{% endif %}
+{% for port in km_ports %}
+{% set rows = patch.kingsmarch_rewards | selectattr("port", "equalto", port) | list %}
+<h3 id="km-{{ port | replace(' ', '-') }}">{{ port }} ({{ rows|length }})</h3>
+<table>
+  <thead><tr><th>Item</th><th>Weight · note</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td title="{{ r.effect }}">{{ r.name }}</td>
+    <td><form method="post" action="/admin/patches/{{ patch.id }}/kingsmarch/{{ r.id }}" class="inline">
+      <input name="weight" value="{{ '%g'|format(r.weight) }}" size="5" inputmode="decimal" aria-label="Weight">
+      <input name="note" value="{{ r.note }}" placeholder="Note" size="28" aria-label="Note">
+      <button type="submit">Save</button></form></td>
+    <td><form method="post" action="/admin/patches/{{ patch.id }}/kingsmarch/{{ r.id }}/delete"><button class="link" type="submit">Remove</button></form></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+<form method="post" action="/admin/patches/{{ patch.id }}/kingsmarch" class="inline">
+  <select name="port" aria-label="Port">{% for p in km_ports %}<option>{{ p }}</option>{% endfor %}</select>
+  <input name="name" placeholder="Item name (exactly as on poe.ninja)" required>
+  <input name="weight" placeholder="Weight" size="6" required>
+  <input name="effect" placeholder="Effect (optional)">
+  <button type="submit">Add</button>
+</form>
+<p class="small"><a href="/admin/patches/{{ patch.id }}/kingsmarch.csv">Download CSV</a></p>
+<form method="post" action="/admin/patches/{{ patch.id }}/kingsmarch.csv" enctype="multipart/form-data" class="inline small">
+  <input type="file" name="file" accept=".csv" required>
+  <button type="submit">Replace pools from CSV</button>
+</form>
 {% endblock %}
