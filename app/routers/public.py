@@ -8,7 +8,7 @@ from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
 from ..templating import templates
-from ..tools import garish, t0
+from ..tools import garish, kingsmarch, t0
 
 router = APIRouter()
 
@@ -22,6 +22,11 @@ TOOLS = [
         "slug": "t0-uniques",
         "name": "T0 Uniques",
         "summary": "What every tier 0 unique costs right now.",
+    },
+    {
+        "slug": "kingsmarch",
+        "name": "Kingsmarch Shipping",
+        "summary": "Which port to ship to, and what each port and resource gets you.",
     },
 ]
 
@@ -123,5 +128,47 @@ def t0_page(request: Request, session: Session = Depends(get_session)):
             "league": league,
             "data": data.to_dict() if data else None,
             "thresholds": {"low_listings": settings.low_listing_threshold},
+        },
+    )
+
+
+def _parse_value(raw: str | None) -> int:
+    if raw is None or raw.strip() == "":
+        return kingsmarch.DEFAULT_SHIPMENT
+    try:
+        v = float(raw.replace(",", "").replace("_", ""))
+    except ValueError:
+        raise HTTPException(400, "value must be a number")
+    if not kingsmarch.MIN_SHIPMENT <= v <= kingsmarch.MAX_SHIPMENT:
+        raise HTTPException(
+            400, f"value must be between {kingsmarch.MIN_SHIPMENT:,} and {kingsmarch.MAX_SHIPMENT:,} (the game's limits)"
+        )
+    return int(v)
+
+
+@router.get("/api/tools/kingsmarch")
+def api_kingsmarch(
+    value: str | None = Query(None, description="Raw shipment value (not counting dust or quota bonus)"),
+    session: Session = Depends(get_session),
+):
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return kingsmarch.evaluate_for_league(session, league.id, _parse_value(value)).to_dict()
+
+
+@router.get("/tools/kingsmarch", response_class=HTMLResponse)
+def kingsmarch_page(request: Request, value: str | None = None, session: Session = Depends(get_session)):
+    league = current_league(session)
+    data = kingsmarch.evaluate_for_league(session, league.id, _parse_value(value)) if league else None
+    return templates.TemplateResponse(
+        request,
+        "kingsmarch.html",
+        {
+            "league": league,
+            "data": data.to_dict() if data else None,
+            "ports": kingsmarch.PORT_NAMES,
+            "low_volume": settings.low_exchange_volume_chaos,
+            "simulations": kingsmarch.SIMULATIONS,
         },
     )
