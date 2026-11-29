@@ -24,6 +24,16 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
+## Building a new tool page
+
+Show items with the shared component so every page gets the same icon, wiki link and PoE-style hover tooltip:
+
+- **Server:** `app/items.py` `item_view(name, base_type, row)` turns an `ItemPrice` row into the item data.
+- **Browser:** `Items.link(item, { warnings })` from `static/items.js`, or in a template
+  `{% from "_items.html" import item_link %}{{ item_link(item, warnings) }}`.
+- `base.html` loads `items.js` on every page, so any element with a `data-item` attribute gets the tooltip
+  automatically; there's no per-page setup.
+
 ## Run locally with Docker (the standard way to test)
 
 Needs Docker Desktop running.

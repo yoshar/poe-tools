@@ -1,0 +1,93 @@
+// Shared item display for every tool page: icon + wiki link + PoE-style hover tooltip.
+//
+// Usage from a page script:
+//   cell.innerHTML = Items.link(item, { warnings: ["..."] });
+// where `item` is the JSON from app/items.py `item_view()`:
+//   { name, base_type, icon, wiki_url, details: { implicit, explicit, mutated, flavour, level_required } }
+//
+// Server-rendered pages can use the Jinja macro in templates/_items.html instead. Either way, any element
+// with a data-item attribute anywhere on the page gets the tooltip; no per-page setup is needed.
+window.Items = (function () {
+  const esc = (s) =>
+    String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const lines = (arr, cls) => (arr || []).map((t) => `<div class="${cls}">${esc(t).replace(/\n/g, "<br>")}</div>`).join("");
+
+  function warnBadge(warnings) {
+    if (!warnings || !warnings.length) return "";
+    return `<span class="warn-badge" title="${esc(warnings.join("\n"))}" aria-label="Weak price">⚠</span>`;
+  }
+
+  /** Icon + name linking to the wiki, with a tooltip, plus an optional warning badge. */
+  function link(item, opts = {}) {
+    const payload = esc(JSON.stringify({ name: item.name, base_type: item.base_type, details: item.details }));
+    const icon = item.icon
+      ? `<img class="item-icon" src="${esc(item.icon)}" alt="" width="28" height="28" loading="lazy" onerror="this.style.visibility='hidden'">`
+      : `<span class="item-icon"></span>`;
+    const href = item.wiki_url ? ` href="${esc(item.wiki_url)}" target="_blank" rel="noopener"` : "";
+    return `<span class="item-cell"><a class="item-link"${href} data-item="${payload}">${icon}<span class="item-name">${esc(
+      item.name
+    )}</span></a>${warnBadge(opts.warnings)}</span>`;
+  }
+
+  function tooltipHtml(item) {
+    const d = item.details || {};
+    const parts = [];
+    if (d.level_required) parts.push(`<div class="tt-prop">Requires Level <b>${esc(d.level_required)}</b></div>`);
+    if (d.implicit && d.implicit.length) parts.push(lines(d.implicit, "tt-mod"));
+    const mods = lines(d.explicit, "tt-mod") + lines(d.mutated, "tt-mod tt-mutated");
+    if (mods) parts.push(mods);
+    if (d.flavour) parts.push(`<div class="tt-flavour">${esc(d.flavour).replace(/\n/g, "<br>")}</div>`);
+    if (!parts.length) parts.push(`<div class="tt-prop">No mod data from poe.ninja yet.</div>`);
+    return `<div class="tt-header"><div class="tt-name">${esc(item.name)}</div><div class="tt-base">${esc(item.base_type)}</div></div>
+      <div class="tt-body">${parts.join('<div class="tt-sep"></div>')}</div>`;
+  }
+
+  // One tooltip element for the whole page, wired up once by event delegation.
+  function init() {
+    const tip = document.createElement("div");
+    tip.className = "item-tooltip";
+    tip.setAttribute("role", "tooltip");
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    let current = null;
+
+    function place(x, y) {
+      const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+      let left = x + pad, top = y + pad;
+      if (left + w > window.innerWidth - 8) left = Math.max(8, x - w - pad);
+      if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+    function show(el, x, y) {
+      let item;
+      try { item = JSON.parse(el.dataset.item); } catch (e) { return; }
+      current = el;
+      tip.innerHTML = tooltipHtml(item);
+      tip.hidden = false;
+      place(x, y);
+    }
+    function hide() { current = null; tip.hidden = true; }
+
+    document.addEventListener("mouseover", (e) => {
+      const el = e.target.closest && e.target.closest("[data-item]");
+      if (el && el !== current) show(el, e.clientX, e.clientY);
+    });
+    document.addEventListener("mousemove", (e) => { if (current) place(e.clientX, e.clientY); });
+    document.addEventListener("mouseout", (e) => {
+      const el = e.target.closest && e.target.closest("[data-item]");
+      if (el && !el.contains(e.relatedTarget)) hide();
+    });
+    document.addEventListener("focusin", (e) => {
+      const el = e.target.closest && e.target.closest("[data-item]");
+      if (el) { const r = el.getBoundingClientRect(); show(el, r.left, r.bottom); }
+    });
+    document.addEventListener("focusout", hide);
+    window.addEventListener("scroll", hide, { passive: true });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  return { link, warnBadge, tooltipHtml, esc };
+})();

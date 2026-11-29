@@ -60,7 +60,6 @@ table { width: 100%; border-collapse: collapse; background: var(--panel); border
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
-.weak { color: var(--warn-text); cursor: help; }
 .weak-row td { color: var(--muted); }
 .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; }
 .tag.add { color: var(--good); }
@@ -96,9 +95,12 @@ pre { margin: 0; white-space: pre-wrap; }
 .override-row { display: flex; gap: 8px; }
 .override-row input { flex: 1; min-width: 0; }
 
-/* --- jewel rows --- */
-.item-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #af6025; font-weight: 600; }
-.item-link:hover span { text-decoration: underline; }
+/* --- shared item display (static/items.js, templates/_items.html) --- */
+.item-cell { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.item-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #af6025; font-weight: 600; line-height: 1.2; }
+.item-link:hover .item-name { text-decoration: underline; }
+.warn-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none;
+  font-size: 13px; line-height: 1; color: var(--warn-text); cursor: help; }
 .item-icon { width: 28px; height: 28px; flex: none; object-fit: contain; }
 @media (prefers-color-scheme: dark) { .item-link { color: #e0904a; } }
 

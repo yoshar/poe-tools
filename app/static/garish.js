@@ -14,8 +14,6 @@
   const pct = (v) => (v == null ? "–" : (v * 100).toFixed(1) + "%");
   const div = (v, rate) => (v == null || !rate ? "–" : (v / rate).toFixed(2));
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-  const warnIcon = (list) =>
-    list && list.length ? ` <span class="weak" title="${esc(list.join("\n"))}">⚠</span>` : "";
 
   function ago(iso) {
     if (!iso) return "never";
@@ -68,10 +66,7 @@
     tbody.innerHTML = ev.jewels
       .map(
         (j) => `<tr class="${j.warnings.length ? "weak-row" : ""}">
-        <td><a class="item-link" href="${esc(j.wiki_url)}" target="_blank" rel="noopener"
-              data-item="${esc(JSON.stringify({ name: j.name, base_type: j.base_type, details: j.details }))}">${
-          j.icon ? `<img class="item-icon" src="${esc(j.icon)}" alt="" width="28" height="28" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="item-icon"></span>`
-        }<span>${esc(j.name)}</span></a>${warnIcon(j.warnings)}</td><td>${esc(j.base_type)}</td>
+        <td>${Items.link(j.item, { warnings: j.warnings })}</td><td>${esc(j.base_type)}</td>
         <td class="num">${c(j.chaos)}</td><td class="num">${div(j.chaos, rate)}</td>
         <td class="num">${j.listing_count == null ? "–" : j.listing_count}</td>
         <td>${j.beats_cost == null ? "–" : j.beats_cost ? "Yes" : "No"}</td>
@@ -98,7 +93,6 @@
   };
 
   document.addEventListener("divine-rate", () => last && render(last));
-  window.ItemTooltip.attach(document.getElementById("jewels"), document.getElementById("tooltip"));
   priceEl.addEventListener("input", soon);
   document.getElementById("reset").addEventListener("click", () => {
     priceEl.value = "";

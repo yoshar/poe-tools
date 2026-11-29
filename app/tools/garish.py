@@ -5,12 +5,12 @@ so the expected value of a turn-in is the plain average of the outcome prices.
 """
 from dataclasses import asdict, dataclass, field
 from statistics import mean, median
-from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..items import item_view
 from ..models import ItemPrice, League, Patch
 
 CARD_NAME = "The Garish Power"
@@ -26,13 +26,7 @@ class JewelRow:
     warnings: list[str] = field(default_factory=list)
     share: float | None = None
     beats_cost: bool | None = None
-    icon: str | None = None
-    details: dict | None = None
-    wiki_url: str = ""
-
-
-def wiki_url(name: str) -> str:
-    return "https://www.poewiki.net/wiki/" + quote(name.replace(" ", "_"), safe="_'")
+    item: dict = field(default_factory=dict)  # icon, wiki link and tooltip data (app/items.py)
 
 
 @dataclass
@@ -88,11 +82,11 @@ def evaluate(
     chaos_per_divine: float | None = None,
     prices_updated_at: str | None = None,
     cards_per_set: int = CARDS_PER_SET,
-    item_info: dict[str, tuple[str | None, dict | None]] | None = None,
+    items: dict[str, ItemPrice] | None = None,
 ) -> Evaluation:
     """Pure calculation; `jewel_prices` maps jewel name -> (chaos value, listing count)."""
     rows, missing = [], []
-    item_info = item_info or {}
+    items = items or {}
     for name, base in outcomes:
         if name in jewel_prices:
             chaos, listings = jewel_prices[name]
@@ -100,8 +94,7 @@ def evaluate(
         else:
             missing.append(name)
             row = JewelRow(name, base, None, None, ["No poe.ninja price in this league"])
-        row.icon, row.details = item_info.get(name, (None, None))
-        row.wiki_url = wiki_url(name)
+        row.item = item_view(name, base, items.get(name))
         rows.append(row)
 
     used = card_price_override if card_price_override is not None else card_price_ninja
@@ -193,7 +186,7 @@ def evaluate_for_league(session: Session, league_id: str, card_price_override: f
         league=league.id,
         outcomes=outcomes,
         jewel_prices={n: (r.chaos_value, r.listing_count) for n, r in picked.items()},
-        item_info={n: (r.icon, r.details) for n, r in picked.items()},
+        items=picked,
         card_price_ninja=card.chaos_value if card else None,
         card_volume_chaos=card.volume_chaos if card else None,
         card_price_override=card_price_override,

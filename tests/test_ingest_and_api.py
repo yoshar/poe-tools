@@ -114,11 +114,11 @@ def test_api_uses_plain_jewels_and_ninja_card_price(client):
     assert ev["league"] == "Covens"
     ui = next(j for j in ev["jewels"] if j["name"] == "Unnatural Instinct")
     assert ui["chaos"] == 800  # not the Foulborn or corrupted lines
-    assert ui["icon"].endswith("UnnaturalInstinct.png")
-    assert ui["wiki_url"] == "https://www.poewiki.net/wiki/Unnatural_Instinct"
-    assert ui["details"]["flavour"].startswith('"I don')
+    assert ui["item"]["icon"].endswith("UnnaturalInstinct.png")
+    assert ui["item"]["wiki_url"] == "https://www.poewiki.net/wiki/Unnatural_Instinct"
+    assert ui["item"]["details"]["flavour"].startswith('"I don')
     lf = next(j for j in ev["jewels"] if j["name"] == "Lioneye's Fall")
-    assert lf["wiki_url"] == "https://www.poewiki.net/wiki/Lioneye's_Fall"
+    assert lf["item"]["wiki_url"] == "https://www.poewiki.net/wiki/Lioneye's_Fall"
     assert ev["card_price_used"] == 29.67
     assert ev["cost"] == pytest.approx(118.68)
     assert ev["avg_value"] == pytest.approx(1773 / 14)
