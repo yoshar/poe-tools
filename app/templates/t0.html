@@ -2,36 +2,35 @@
 {% block title %}T0 Uniques · PoE Tools{% endblock %}
 {% block content %}
 <h1>T0 Uniques</h1>
-<p class="muted">Every unique worth at least the cutoff below on poe.ninja right now, most expensive first.</p>
 
 {% if not data %}
 <p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
 {% else %}
-<form class="controls" id="controls" method="get" action="/tools/t0-uniques">
-  <label for="min_div">Worth at least (divines)
-    <input type="number" name="min_div" id="min_div" min="0" step="any" inputmode="decimal"
-           value="{{ data.min_divines | round(2) }}" data-default="{{ default_min }}">
+<div class="controls">
+  <label for="search">Search
+    <input type="search" id="search" placeholder="Name, base, type, variant…" autocomplete="off">
   </label>
-  <button type="button" id="reset" class="btn">Default ({{ default_min | round(0) | int }} div)</button>
-  <noscript><button type="submit" class="btn">Update</button></noscript>
-</form>
+</div>
 <p class="small muted" id="summary"></p>
 <div id="warnings"></div>
 
 <div class="table-wrap">
-<table id="uniques">
-  <thead><tr><th>Unique</th><th>Base</th><th>Type</th><th class="num">Price (div)</th><th class="num">Price (c)</th>
-  <th class="num">Listings</th></tr></thead>
+<table id="uniques" class="sortable">
+  <thead><tr>
+    <th data-key="name">Unique</th><th data-key="base_type">Base</th><th data-key="item_class">Type</th>
+    <th data-key="divines" class="num">Price (div)</th><th data-key="chaos" class="num">Price (c)</th>
+    <th data-key="listing_count" class="num">Listings</th>
+  </tr></thead>
   <tbody></tbody>
 </table>
 </div>
 <ul class="notes small muted">
-  <li>"T0" here means price: any unique at or above the cutoff counts, so the list keeps itself current every league.</li>
-  <li>Only plain copies are listed. Foulborn, corrupted, 5-link/6-link and foil versions are priced separately on poe.ninja and left out.</li>
+  <li>T0 is the rarest unique drop tier. The list comes from the PoE Wiki's
+    <a href="https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers" target="_blank" rel="noopener">analysis of unique item tiers</a>.</li>
+  <li>Only plain copies are priced. Foulborn, corrupted, 5-link/6-link and foil versions are priced separately on poe.ninja and left out.</li>
   <li>Items with variants (like Mageblood's flask count) get one row per variant.</li>
-  <li>Hover a unique to see its mods. Click it to open its PoE Wiki page.</li>
+  <li>Click a column header to sort. Hover a unique to see its mods; click it to open its PoE Wiki page.</li>
   <li>Warnings follow poe.ninja: fewer than {{ thresholds.low_listings }} listings means the price is unreliable.</li>
-  <li>Prices are listing-based estimates from poe.ninja, not sale prices.</li>
 </ul>
 <script id="initial" type="application/json">{{ data | tojson }}</script>
 {% endif %}

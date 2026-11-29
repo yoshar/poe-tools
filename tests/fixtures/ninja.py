@@ -101,5 +101,8 @@ UNIQUE_WEAPONS = {
         _unique("The Golden Charlatan", "Lion Sword", 104.7 * 151.5, 38, links=6),
         _unique("The Golden Charlatan", "Lion Sword", 104 * 151.5, 7),
         _unique("Kingmaker", "Despot Axe", 30 * 151.5, 37),
+        _unique("Soul Taker", "Siege Axe", 28 * 151.5, 74),
+        _unique("Soul Taker", "Siege Axe", 35 * 151.5, 3, links=6),
+        _unique("Varunastra", "Vaal Blade", 1.42 * 151.5, 4),
     ]
 }

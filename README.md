@@ -7,10 +7,11 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   outcome is equally likely, so the value of a turn-in is the plain average of the jewel prices. The card price
   defaults to poe.ninja and can be overridden on the page. Weak prices (fewer than 10 listings, or at the 1c
   floor) are flagged.
-- **T0 Uniques**: every unique worth at least a cutoff (default 50 divines, changeable on the page) with its
-  price in divines and chaos, most expensive first. "T0" is defined by price, so the list needs no upkeep between
-  leagues. Only plain copies are listed (no Foulborn, corrupted, 5L/6L or foil lines); variants such as
-  Mageblood's flask count get one row each. Weak prices (fewer than 10 listings) are flagged.
+- **T0 Uniques**: the current price of every tier 0 unique (the rarest drop tier), in divines and chaos, with
+  search and sortable columns. The list of T0s comes from the PoE Wiki's
+  [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
+  game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
+  foil lines); variants such as Mageblood's flask count get one row each.
 
 ## How it works
 
@@ -24,7 +25,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
   day).
-- **Game data you maintain** (Garish Power outcomes now, scry map pools next) is grouped into **patches**. At the
+- **Game data you maintain** (Garish Power outcomes and the T0 unique list now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
@@ -87,7 +88,6 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `LOW_LISTING_THRESHOLD` | 10 | Fewer listings than this marks a price as weak |
 | `PRICE_FLOOR_CHAOS` | 1 | Prices at or below this are flagged as at the floor |
 | `LOW_CARD_VOLUME_CHAOS` | 500 | Card trade volume below this flags the ninja card price |
-| `T0_MIN_DIVINES` | 50 | Default price cutoff (divines) for the T0 Uniques list |
 | `HISTORY_FULL_DAYS` | 7 | Days of hourly price history to keep before thinning to daily |
 
 ## Deploy on Railway

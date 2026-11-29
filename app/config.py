@@ -33,8 +33,6 @@ class Settings:
     low_listing_threshold: int
     price_floor_chaos: float
     low_card_volume_chaos: float
-    # T0 uniques: the default price cutoff in divines (the page lets you change it).
-    t0_min_divines: float
     # History: keep every hourly point this many days, then thin to one point per day.
     history_full_days: int
 
@@ -53,7 +51,6 @@ def load_settings() -> Settings:
         low_listing_threshold=int(os.environ.get("LOW_LISTING_THRESHOLD", "10")),
         price_floor_chaos=float(os.environ.get("PRICE_FLOOR_CHAOS", "1")),
         low_card_volume_chaos=float(os.environ.get("LOW_CARD_VOLUME_CHAOS", "500")),
-        t0_min_divines=float(os.environ.get("T0_MIN_DIVINES", "50")),
         history_full_days=int(os.environ.get("HISTORY_FULL_DAYS", "7")),
     )
 

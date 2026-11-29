@@ -44,4 +44,31 @@
   <input type="file" name="file" accept=".csv" required>
   <button type="submit">Replace list from CSV</button>
 </form>
+
+<h2 id="t0">T0 uniques ({{ patch.t0_uniques|length }})</h2>
+<p class="muted small">Tier 0 drop-anywhere uniques, from the
+  <a href="https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers" target="_blank" rel="noopener">PoE Wiki's unique tier analysis</a>.</p>
+{% if previous %}
+<p class="muted">Changes since {{ previous.name }}:
+  {% if not t0_diff.added and not t0_diff.removed %}none.{% endif %}
+  {% for n in t0_diff.added %}<span class="tag add">+ {{ n }}</span>{% endfor %}
+  {% for n in t0_diff.removed %}<span class="tag del">&minus; {{ n }}</span>{% endfor %}
+</p>
+{% endif %}
+<table>
+  <thead><tr><th>Unique</th><th>Base</th><th>Type</th><th>Note</th><th></th></tr></thead>
+  <tbody>
+  {% for u in patch.t0_uniques %}
+    <tr><td>{{ u.name }}</td><td>{{ u.base_type }}</td><td>{{ u.item_class }}</td><td class="small">{{ u.note }}</td>
+    <td><form method="post" action="/admin/patches/{{ patch.id }}/t0/{{ u.id }}/delete"><button class="link" type="submit">Remove</button></form></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<form method="post" action="/admin/patches/{{ patch.id }}/t0" class="inline">
+  <input name="name" placeholder="Unique name (exactly as on poe.ninja)" required>
+  <input name="base_type" placeholder="Base, e.g. Leather Belt">
+  <input name="item_class" placeholder="Type, e.g. Belt">
+  <input name="note" placeholder="Note (optional)">
+  <button type="submit">Add</button>
+</form>
 {% endblock %}

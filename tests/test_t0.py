@@ -1,9 +1,12 @@
-"""T0 uniques: plain uniques at or above a divine cutoff."""
+"""T0 uniques: the hand-maintained tier 0 list, priced from poe.ninja."""
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.ingest import run_fetch
-from app.seed import seed_if_empty
+from app.models import Patch
+from app.patches import copy_patch
+from app.seed import T0_UNIQUES, seed_if_empty
 
 
 @pytest.fixture
@@ -16,41 +19,55 @@ def client(session, ninja_client):
         yield tc
 
 
-def names(data):
-    return [(u["name"], u["variant"]) for u in data["uniques"]]
+def priced(data):
+    return [(u["name"], u["variant"]) for u in data["uniques"] if u["chaos"] is not None]
 
 
-def test_default_cutoff_lists_plain_uniques_most_expensive_first(client):
+def test_lists_t0_uniques_with_plain_prices(client):
     data = client.get("/api/tools/t0-uniques").json()
-    assert data["league"] == "Covens" and data["min_divines"] == 50
-    # Foulborn, foil (itemClass 10), corrupted and 6-link lines are left out; jewels are included too.
-    assert names(data) == [
-        ("Original Sin", None),
+    assert data["league"] == "Covens"
+    # Only T0s (not Original Sin etc.); Mageblood's foil 5-flask, corrupted Headhunter and 6L Soul Taker are left out.
+    assert priced(data) == [
         ("Mageblood", "4 Flasks"),
         ("Headhunter", None),
-        ("Stranglegasp", None),
-        ("The Golden Charlatan", None),
         ("Mageblood", "2 Flasks"),
+        ("Soul Taker", None),
+        ("Varunastra", None),
     ]
     hh = next(u for u in data["uniques"] if u["name"] == "Headhunter")
     assert hh["divines"] == pytest.approx(208.6, rel=1e-3)
-    assert hh["category"] == "Accessory" and hh["listing_count"] == 217 and hh["warnings"] == []
+    assert hh["item_class"] == "Belt" and hh["listing_count"] == 217 and hh["warnings"] == []
     assert hh["item"]["wiki_url"] == "https://www.poewiki.net/wiki/Headhunter"
-    gc = next(u for u in data["uniques"] if u["name"] == "The Golden Charlatan")
-    assert gc["listing_count"] == 7 and gc["warnings"]  # weak price is flagged
+    va = next(u for u in data["uniques"] if u["name"] == "Varunastra")
+    assert va["warnings"] and va["note"].startswith("T0 by Inscribed Ultimatum")
     assert data["weak_count"] == 1
+    # Every T0 without a price still gets a row, after the priced ones.
+    assert "Reefbane" in data["missing"] and data["uniques"][-1]["chaos"] is None
+    assert len(data["uniques"]) == len(T0_UNIQUES) + 1  # Mageblood has two variants
 
 
-def test_cutoff_can_be_changed(client):
-    data = client.get("/api/tools/t0-uniques", params={"min_div": "25"}).json()
-    assert ("Uzaza's Valley", None) in names(data) and ("Kingmaker", None) in names(data)
-    data = client.get("/api/tools/t0-uniques", params={"min_div": "1000"}).json()
-    assert names(data) == [("Original Sin", None)]
-    assert client.get("/api/tools/t0-uniques", params={"min_div": "x"}).status_code == 400
-    assert client.get("/api/tools/t0-uniques", params={"min_div": "-1"}).status_code == 400
+def test_list_follows_the_current_patch(client, session):
+    covens = session.scalar(select(Patch).where(Patch.is_current))
+    new = copy_patch(session, covens, "Mirage")
+    assert len(new.t0_uniques) == len(T0_UNIQUES)
+    new.t0_uniques = [u for u in new.t0_uniques if u.name != "Mageblood"]
+    session.commit()
+    data = client.get("/api/tools/t0-uniques").json()
+    assert "Mageblood" not in {u["name"] for u in data["uniques"]}
+
+
+def test_admin_adds_and_removes_t0(client, session):
+    client.post("/admin/login", data={"password": "test-pass"})
+    pid = session.scalar(select(Patch.id).where(Patch.is_current))
+    client.post(f"/admin/patches/{pid}/t0", data={"name": "Original Sin", "base_type": "Amethyst Ring", "item_class": "Ring"})
+    data = client.get("/api/tools/t0-uniques").json()
+    assert priced(data)[0] == ("Original Sin", None)
+    page = client.get(f"/admin/patches/{pid}").text
+    assert "T0 uniques (19)" in page
 
 
 def test_page_renders(client):
     r = client.get("/tools/t0-uniques")
-    assert r.status_code == 200 and "T0 Uniques" in r.text and "Original Sin" in r.text
+    assert r.status_code == 200 and "T0 Uniques" in r.text and "Headhunter" in r.text
+    assert "Every unique worth at least" not in r.text
     assert "/tools/t0-uniques" in client.get("/").text

@@ -114,6 +114,9 @@ class Patch(Base):
     garish_outcomes: Mapped[list["GarishOutcome"]] = relationship(
         back_populates="patch", cascade="all, delete-orphan", order_by="GarishOutcome.name"
     )
+    t0_uniques: Mapped[list["T0Unique"]] = relationship(
+        back_populates="patch", cascade="all, delete-orphan", order_by="T0Unique.name"
+    )
 
 
 class GarishOutcome(Base):
@@ -128,3 +131,19 @@ class GarishOutcome(Base):
     base_type: Mapped[str] = mapped_column(String(100), default="")
 
     patch: Mapped[Patch] = relationship(back_populates="garish_outcomes")
+
+
+class T0Unique(Base):
+    """A tier 0 (rarest drop tier) unique, from the PoE Wiki's analysis of unique item tiers."""
+
+    __tablename__ = "t0_uniques"
+    __table_args__ = (UniqueConstraint("patch_id", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    patch_id: Mapped[int] = mapped_column(ForeignKey("patches.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255))
+    base_type: Mapped[str] = mapped_column(String(100), default="")
+    item_class: Mapped[str] = mapped_column(String(100), default="")  # e.g. "Belt", "One Hand Axe"
+    note: Mapped[str] = mapped_column(String(500), default="")
+
+    patch: Mapped[Patch] = relationship(back_populates="t0_uniques")
