@@ -33,7 +33,7 @@ docker compose up -d --build                  # start Postgres + the app, then o
 docker compose logs -f web                    # watch the app (Ctrl+C stops watching, not the app)
 docker compose run --rm web python -m pytest  # run the tests against the poetools_test database
 docker compose down                           # stop; the database is kept
-docker compose down -v                        # stop and wipe the local database
+docker compose down -v                        # DELETES the local database and all price history; avoid
 ```
 
 Migrations run on start, the Garish Power list is seeded into an empty database, and poe.ninja is fetched right
@@ -42,7 +42,8 @@ away and then every 30 minutes. `/admin` password is `admin` (set `ADMIN_PASSWOR
 `requirements*.txt` run `up -d --build` again. Postgres is reachable on `localhost:5433` (user/password `postgres`).
 
 If you created the database volume before `poetools_test` was added, run
-`docker compose exec db createdb -U postgres poetools_test` once (or `down -v` to start fresh).
+`docker compose exec db createdb -U postgres poetools_test` once. Code changes and new migrations only need
+`docker compose up -d --build`; never use `down -v` to pick them up.
 
 ## Run locally without Docker
 
