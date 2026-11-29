@@ -57,10 +57,9 @@
       return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
     });
 
-    const total = data.uniques.length;
     summaryEl.textContent =
-      (terms.length ? `${shown.length} of ${total} rows` : `${total} rows`) +
-      ` · ${data.league} · prices updated ${ago(data.prices_updated_at)}`;
+      (terms.length ? `${shown.length} match${shown.length === 1 ? "" : "es"} · ` : "") +
+      `${data.league} · prices updated ${ago(data.prices_updated_at)}`;
     const warns = [];
     if (data.missing.length) warns.push(`No poe.ninja price for ${data.missing.join(", ")}.`);
     if (data.weak_count) warns.push(`${data.weak_count} price${data.weak_count > 1 ? "s are" : " is"} weak (⚠): too few listings to trust.`);
