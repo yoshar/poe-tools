@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_session
+from ..ingest import current_league, refresh_currency
 from ..models import League
+from ..ninja import NinjaClient
 from ..templating import templates
 from ..tools import garish
 
@@ -15,13 +16,9 @@ TOOLS = [
     {
         "slug": "garish-power",
         "name": "The Garish Power",
-        "summary": "Is turning in 4 cards for a random unique jewel worth more than selling the cards?",
+        "summary": "Is turning in The Garish Power worth it?",
     },
 ]
-
-
-def active_leagues(session: Session) -> list[League]:
-    return list(session.scalars(select(League).where(League.active).order_by(League.sort_order)))
 
 
 def _parse_price(raw: str | None) -> float | None:
@@ -36,6 +33,16 @@ def _parse_price(raw: str | None) -> float | None:
     return v
 
 
+def _rate_json(league: League | None) -> dict:
+    if league is None:
+        return {"league": None, "chaos_per_divine": None, "updated_at": None}
+    return {
+        "league": league.name,
+        "chaos_per_divine": league.chaos_per_divine,
+        "updated_at": league.rate_updated_at.isoformat() if league.rate_updated_at else None,
+    }
+
+
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {"tools": TOOLS})
@@ -46,55 +53,46 @@ def healthz():
     return {"ok": True}
 
 
-@router.get("/api/leagues")
-def api_leagues(session: Session = Depends(get_session)):
-    return [
-        {
-            "id": lg.id,
-            "name": lg.name,
-            "chaos_per_divine": lg.chaos_per_divine,
-            "prices_updated_at": lg.prices_updated_at.isoformat() if lg.prices_updated_at else None,
-        }
-        for lg in active_leagues(session)
-    ]
+@router.get("/api/league")
+def api_league(session: Session = Depends(get_session)):
+    """The current challenge league; the only one the tools use."""
+    return _rate_json(current_league(session))
+
+
+@router.post("/api/divine-rate/refresh")
+def api_refresh_rate(session: Session = Depends(get_session)):
+    """Pull fresh Currency prices for the current league (at most every 5 minutes) and return the rate."""
+    client = NinjaClient()
+    try:
+        league = refresh_currency(session, client)
+    except Exception as exc:
+        raise HTTPException(502, f"Couldn't reach poe.ninja: {exc}")
+    finally:
+        client.close()
+    return _rate_json(league)
 
 
 @router.get("/api/tools/garish-power")
 def api_garish(
-    league: str = Query(...),
     card_price: str | None = Query(None, description="Override the poe.ninja card price (chaos)"),
     session: Session = Depends(get_session),
 ):
-    ev = garish.evaluate_for_league(session, league, _parse_price(card_price))
-    if ev is None:
-        raise HTTPException(404, f"Unknown league {league!r}")
-    return ev.to_dict()
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return garish.evaluate_for_league(session, league.id, _parse_price(card_price)).to_dict()
 
 
 @router.get("/tools/garish-power", response_class=HTMLResponse)
-def garish_page(
-    request: Request,
-    league: str | None = None,
-    card_price: str | None = None,
-    session: Session = Depends(get_session),
-):
-    leagues = active_leagues(session)
-    if not leagues:
-        return templates.TemplateResponse(request, "garish.html", {"leagues": [], "league": None, "ev": None})
-    ids = [lg.id for lg in leagues]
-    if league not in ids:
-        return RedirectResponse(f"/tools/garish-power?league={ids[0]}", status_code=302)
-    ev = garish.evaluate_for_league(session, league, _parse_price(card_price))
+def garish_page(request: Request, card_price: str | None = None, session: Session = Depends(get_session)):
+    league = current_league(session)
+    ev = garish.evaluate_for_league(session, league.id, _parse_price(card_price)) if league else None
     return templates.TemplateResponse(
         request,
         "garish.html",
         {
-            "leagues": leagues,
             "league": league,
-            "ev": ev.to_dict(),
-            "thresholds": {
-                "low_listings": settings.low_listing_threshold,
-                "floor": settings.price_floor_chaos,
-            },
+            "ev": ev.to_dict() if ev else None,
+            "thresholds": {"low_listings": settings.low_listing_threshold, "floor": settings.price_floor_chaos},
         },
     )

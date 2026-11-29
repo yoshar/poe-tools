@@ -2,6 +2,10 @@
 {% block content %}
 <p><a href="/admin">&larr; Admin</a></p>
 <h1>Patch: {{ patch.name }} {% if patch.is_current %}<span class="tag">current</span>{% endif %}</h1>
+{% if patch.needs_review %}
+<p class="warn">⚠ This patch was copied automatically when the {{ patch.name }} league started. Check the lists below against the patch notes.</p>
+<form method="post" action="/admin/patches/{{ patch.id }}/reviewed"><button class="btn" type="submit">Mark as reviewed</button></form>
+{% endif %}
 {% if not patch.is_current %}
 <form method="post" action="/admin/patches/{{ patch.id }}/current"><button type="submit">Make this the current patch</button></form>
 {% endif %}

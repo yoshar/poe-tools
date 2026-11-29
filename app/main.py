@@ -40,6 +40,31 @@ app.include_router(admin.router)
 templates.env.globals["is_admin"] = is_admin
 
 
+def nav_league():
+    """Current league and divine rate for the nav bar on every page."""
+    from .ingest import current_league
+
+    with SessionLocal() as session:
+        return current_league(session)
+
+
+templates.env.globals["nav_league"] = nav_league
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def static_url(name: str) -> str:
+    """URL for a static file with its modification time appended, so browsers fetch new versions after a change."""
+    try:
+        v = int((STATIC_DIR / name).stat().st_mtime)
+    except OSError:
+        v = 0
+    return f"/static/{name}?v={v}"
+
+
+templates.env.globals["static_url"] = static_url
+
+
 @app.exception_handler(NeedsLogin)
 async def needs_login(request: Request, exc: NeedsLogin):
     return RedirectResponse("/admin/login", status_code=303)

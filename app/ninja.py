@@ -11,9 +11,11 @@ from .config import settings
 
 # Categories to fetch for every league. kind "item" = stash item overview, "exchange" = exchange overview.
 CATEGORIES: list[tuple[str, str]] = [
+    ("Currency", "exchange"),  # also carries the divine rate; refreshed on its own from the nav bar
     ("UniqueJewel", "item"),
     ("DivinationCard", "exchange"),
 ]
+KIND = dict(CATEGORIES)
 
 
 @dataclass
@@ -28,6 +30,8 @@ class PriceLine:
     divine_value: float | None
     listing_count: int | None
     volume_chaos: float | None
+    icon: str | None = None
+    details: dict | None = None
 
 
 @dataclass
@@ -90,6 +94,22 @@ def _item_key(line: dict) -> str:
     return key
 
 
+def _mods(mods: list[dict] | None) -> list[str]:
+    # "optional" mods are league-mechanic extras poe.ninja lists separately; leave them out of tooltips.
+    return [m["text"] for m in (mods or []) if not m.get("optional")]
+
+
+def _details(ln: dict) -> dict | None:
+    d = {
+        "implicit": _mods(ln.get("implicitModifiers")),
+        "explicit": _mods(ln.get("explicitModifiers")),
+        "mutated": _mods(ln.get("mutatedModifiers")),
+        "flavour": ln.get("flavourText") or "",
+        "level_required": ln.get("levelRequired"),
+    }
+    return d if any(d.values()) else None
+
+
 def parse_item_overview(data: dict) -> CategoryResult:
     lines = []
     for ln in data.get("lines", []):
@@ -105,6 +125,8 @@ def parse_item_overview(data: dict) -> CategoryResult:
                 divine_value=ln.get("divineValue"),
                 listing_count=ln.get("listingCount"),
                 volume_chaos=None,
+                icon=ln.get("icon"),
+                details=_details(ln),
             )
         )
     return CategoryResult(lines=lines)
@@ -145,6 +167,7 @@ def parse_exchange_overview(data: dict) -> CategoryResult:
                 divine_value=(chaos / chaos_per_divine) if (chaos is not None and chaos_per_divine) else None,
                 listing_count=None,
                 volume_chaos=vol * to_chaos if vol is not None else None,
+                icon=meta.get("icon"),
             )
         )
     return CategoryResult(lines=lines, chaos_per_divine=chaos_per_divine)

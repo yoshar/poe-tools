@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..items import item_view
 from ..models import ItemPrice, League, Patch
 
 CARD_NAME = "The Garish Power"
@@ -25,6 +26,7 @@ class JewelRow:
     warnings: list[str] = field(default_factory=list)
     share: float | None = None
     beats_cost: bool | None = None
+    item: dict = field(default_factory=dict)  # icon, wiki link and tooltip data (app/items.py)
 
 
 @dataclass
@@ -80,16 +82,20 @@ def evaluate(
     chaos_per_divine: float | None = None,
     prices_updated_at: str | None = None,
     cards_per_set: int = CARDS_PER_SET,
+    items: dict[str, ItemPrice] | None = None,
 ) -> Evaluation:
     """Pure calculation; `jewel_prices` maps jewel name -> (chaos value, listing count)."""
     rows, missing = [], []
+    items = items or {}
     for name, base in outcomes:
         if name in jewel_prices:
             chaos, listings = jewel_prices[name]
-            rows.append(JewelRow(name, base, chaos, listings, jewel_warnings(chaos, listings)))
+            row = JewelRow(name, base, chaos, listings, jewel_warnings(chaos, listings))
         else:
             missing.append(name)
-            rows.append(JewelRow(name, base, None, None, ["No poe.ninja price in this league"]))
+            row = JewelRow(name, base, None, None, ["No poe.ninja price in this league"])
+        row.item = item_view(name, base, items.get(name))
+        rows.append(row)
 
     used = card_price_override if card_price_override is not None else card_price_ninja
     ev = Evaluation(
@@ -141,7 +147,7 @@ def current_outcomes(session: Session) -> list[tuple[str, str]]:
     return [(o.name, o.base_type) for o in patch.garish_outcomes]
 
 
-def pick_jewel_prices(rows: list[ItemPrice], wanted: set[str]) -> dict[str, tuple[float | None, int | None]]:
+def pick_jewel_lines(rows: list[ItemPrice], wanted: set[str]) -> dict[str, ItemPrice]:
     """Plain (non-Foulborn, uncorrupted, no variant) copy of each wanted jewel.
 
     Foulborn jewels are listed under their own name ("Foulborn X"), so matching the exact name already
@@ -154,7 +160,7 @@ def pick_jewel_prices(rows: list[ItemPrice], wanted: set[str]) -> dict[str, tupl
         cur = best.get(r.name)
         if cur is None or (r.listing_count or 0) > (cur.listing_count or 0):
             best[r.name] = r
-    return {n: (r.chaos_value, r.listing_count) for n, r in best.items()}
+    return best
 
 
 def evaluate_for_league(session: Session, league_id: str, card_price_override: float | None = None) -> Evaluation | None:
@@ -175,10 +181,12 @@ def evaluate_for_league(session: Session, league_id: str, card_price_override: f
             ItemPrice.league_id == league_id, ItemPrice.category == "DivinationCard", ItemPrice.name == CARD_NAME
         )
     )
+    picked = pick_jewel_lines(jewels, wanted)
     return evaluate(
         league=league.id,
         outcomes=outcomes,
-        jewel_prices=pick_jewel_prices(jewels, wanted),
+        jewel_prices={n: (r.chaos_value, r.listing_count) for n, r in picked.items()},
+        items=picked,
         card_price_ninja=card.chaos_value if card else None,
         card_volume_chaos=card.volume_chaos if card else None,
         card_price_override=card_price_override,

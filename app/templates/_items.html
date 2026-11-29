@@ -1,0 +1,12 @@
+{#- Server-side version of Items.link() in static/items.js. Import with:
+    {% from "_items.html" import item_link %}  then  {{ item_link(item, warnings) }}
+    where `item` comes from app/items.py item_view(). base.html loads items.js, so the tooltip works anywhere. -#}
+{% macro item_link(item, warnings=None) -%}
+<span class="item-cell"><a class="item-link"{% if item.wiki_url %} href="{{ item.wiki_url }}" target="_blank" rel="noopener"{% endif %}
+   data-item="{{ {'name': item.name, 'base_type': item.base_type, 'details': item.details} | tojson | forceescape }}">
+  {%- if item.icon %}<img class="item-icon" src="{{ item.icon }}" alt="" width="28" height="28" loading="lazy" onerror="this.style.visibility='hidden'">
+  {%- else %}<span class="item-icon"></span>{% endif -%}
+  <span class="item-name">{{ item.name }}</span></a>
+  {%- if warnings %}<span class="warn-badge" title="{{ warnings | join('\n') }}" aria-label="Weak price">⚠</span>{% endif -%}
+</span>
+{%- endmacro %}

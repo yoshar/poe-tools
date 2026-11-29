@@ -9,6 +9,8 @@ def _jewel(id_, name, base, chaos, listings, variant=None, corrupted=False):
         d["detailsId"] += "-" + variant.lower().replace(" ", "-")
     if corrupted:
         d["corrupted"] = True
+    slug = name.replace(" ", "").replace("'", "")
+    d["icon"] = f"https://web.poecdn.com/gen/image/x/{slug}.png"
     return d
 
 
@@ -19,10 +21,22 @@ LEAGUES = [
     {"id": "Hardcore", "name": "Hardcore"},
 ]
 
+CURRENCY = {
+    "core": {"primary": "chaos", "secondary": "divine", "rates": {"divine": 0.0066}},
+    "items": [{"id": "divine", "name": "Divine Orb", "category": "Currency", "detailsId": "divine-orb"}],
+    "lines": [{"id": "divine", "primaryValue": 151.5, "volumePrimaryValue": 9000000}],
+}
+
 UNIQUE_JEWELS = {
     "lines": [
         _jewel(100432, "Stormshroud", "Viridian Jewel", 849, 750),
-        _jewel(7376, "Unnatural Instinct", "Viridian Jewel", 800, 1150),
+        {**_jewel(7376, "Unnatural Instinct", "Viridian Jewel", 800, 1150),
+         "explicitModifiers": [
+             {"optional": False, "text": "Allocated Small Passive Skills in Radius grant nothing"},
+             {"optional": False, "text": "Grants all bonuses of Unallocated Small Passive Skills in Radius"},
+         ],
+         "implicitModifiers": [{"optional": True, "text": "Item sells for much more to vendors"}],
+         "flavourText": "\"I don't know how I know, \nI just know that I know.\""},
         _jewel(676, "Inspired Learning", "Crimson Jewel", 33, 2347),
         _jewel(677, "Intuitive Leap", "Viridian Jewel", 29, 865),
         _jewel(4858, "Might of the Meek", "Crimson Jewel", 20, 672),

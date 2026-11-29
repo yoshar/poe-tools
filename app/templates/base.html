@@ -4,18 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PoE Tools{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="{{ static_url('style.css') }}">
 </head>
 <body>
+  {% set lg = nav_league() %}
   <header class="topbar">
     <a class="brand" href="/">PoE Tools</a>
     <nav>
       <a href="/tools/garish-power">Garish Power</a>
       {% if is_admin(request) %}<a href="/admin">Admin</a>{% endif %}
     </nav>
+    <div class="nav-right">
+      {% if lg %}<span class="league-name">{{ lg.name }}</span>{% endif %}
+      <button type="button" id="divine-rate" class="rate-chip" title="Click to refresh from poe.ninja"
+              data-rate="{{ lg.chaos_per_divine if lg and lg.chaos_per_divine else '' }}"
+              data-updated="{{ lg.rate_updated_at.isoformat() if lg and lg.rate_updated_at else '' }}">
+        <span class="rate-label">1 div =</span>
+        <span id="divine-rate-value">{{ '%.1f'|format(lg.chaos_per_divine) if lg and lg.chaos_per_divine else '–' }}</span>c
+        <span class="rate-refresh" aria-hidden="true">↻</span>
+      </button>
+    </div>
   </header>
   <main>{% block content %}{% endblock %}</main>
-  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Not affiliated with Grinding Gear Games.</footer>
+  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Item data and links from the <a href="https://www.poewiki.net">PoE Wiki</a>. Not affiliated with Grinding Gear Games.</footer>
+  <script src="{{ static_url('nav.js') }}"></script>
+  <script src="{{ static_url('items.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

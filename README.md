@@ -10,13 +10,29 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 
 ## How it works
 
-- **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for every PoE1
-  league it lists (leagues endpoint, Unique Jewel overview, Divination Card exchange).
+- **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
+  **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
+  Unique Jewel overview. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
+- **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
+  follows: if you already made a patch with the new league's name (for example from the patch notes before
+  launch), that patch becomes current; otherwise the previous patch is copied under the league's name and marked
+  "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
   day).
 - **Game data you maintain** (Garish Power outcomes now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
+
+## Building a new tool page
+
+Show items with the shared component so every page gets the same icon, wiki link and PoE-style hover tooltip:
+
+- **Server:** `app/items.py` `item_view(name, base_type, row)` turns an `ItemPrice` row into the item data.
+- **Browser:** `Items.link(item, { warnings })` from `static/items.js`, or in a template
+  `{% from "_items.html" import item_link %}{{ item_link(item, warnings) }}`.
+- `base.html` loads `items.js` on every page, so any element with a `data-item` attribute gets the tooltip
+  automatically; there's no per-page setup.
 
 ## Run locally with Docker (the standard way to test)
 
@@ -27,7 +43,7 @@ docker compose up -d --build                  # start Postgres + the app, then o
 docker compose logs -f web                    # watch the app (Ctrl+C stops watching, not the app)
 docker compose run --rm web python -m pytest  # run the tests against the poetools_test database
 docker compose down                           # stop; the database is kept
-docker compose down -v                        # stop and wipe the local database
+docker compose down -v                        # DELETES the local database and all price history; avoid
 ```
 
 Migrations run on start, the Garish Power list is seeded into an empty database, and poe.ninja is fetched right
@@ -36,7 +52,8 @@ away and then every 30 minutes. `/admin` password is `admin` (set `ADMIN_PASSWOR
 `requirements*.txt` run `up -d --build` again. Postgres is reachable on `localhost:5433` (user/password `postgres`).
 
 If you created the database volume before `poetools_test` was added, run
-`docker compose exec db createdb -U postgres poetools_test` once (or `down -v` to start fresh).
+`docker compose exec db createdb -U postgres poetools_test` once. Code changes and new migrations only need
+`docker compose up -d --build`; never use `down -v` to pick them up.
 
 ## Run locally without Docker
 

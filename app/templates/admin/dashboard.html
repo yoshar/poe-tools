@@ -3,13 +3,16 @@
 <h1>Admin</h1>
 <form method="post" action="/admin/logout"><button class="link" type="submit">Log out</button></form>
 
+{% for p in patches if p.needs_review %}
+<p class="warn">⚠ A new league started, so patch <a href="/admin/patches/{{ p.id }}">{{ p.name }}</a> was copied from the previous one automatically. Check it against the patch notes, then mark it as reviewed.</p>
+{% endfor %}
 <h2>Game data patches</h2>
-<p class="muted">Each league's game data is a patch. Start a new one from the current patch, then change what the patch notes changed. The current patch is what the tools use.</p>
+<p class="muted">Each league's game data is a patch. When poe.ninja shows a new league, a patch named after it is made current: an existing one if you created it ahead of time, otherwise a copy of the previous patch marked "needs review". Start a new one from the current patch, then change what the patch notes changed. The current patch is what the tools use.</p>
 <table>
   <thead><tr><th>Patch</th><th>Created</th><th>Copied from</th><th></th></tr></thead>
   <tbody>
   {% for p in patches %}
-    <tr><td><a href="/admin/patches/{{ p.id }}">{{ p.name }}</a> {% if p.is_current %}<span class="tag">current</span>{% endif %}</td>
+    <tr><td><a href="/admin/patches/{{ p.id }}">{{ p.name }}</a> {% if p.is_current %}<span class="tag">current</span>{% endif %}{% if p.needs_review %}<span class="tag del">needs review</span>{% endif %}</td>
     <td>{{ p.created_at.strftime('%Y-%m-%d') }}</td>
     <td>{% for q in patches if q.id == p.copied_from_id %}{{ q.name }}{% endfor %}</td><td></td></tr>
   {% endfor %}
@@ -22,10 +25,10 @@
 
 <h2>Leagues and prices</h2>
 <table>
-  <thead><tr><th>League</th><th>Listed by poe.ninja</th><th class="num">Chaos per divine</th><th>Prices updated</th></tr></thead>
+  <thead><tr><th>League</th><th>Status</th><th class="num">Chaos per divine</th><th>Prices updated</th></tr></thead>
   <tbody>
   {% for lg in leagues %}
-    <tr><td>{{ lg.name }}</td><td>{{ 'yes' if lg.active else 'no' }}</td>
+    <tr><td>{{ lg.name }}</td><td>{{ 'current (fetched)' if lg.is_current else ('listed by poe.ninja, not fetched' if lg.active else 'ended') }}</td>
     <td class="num">{{ '%.1f'|format(lg.chaos_per_divine) if lg.chaos_per_divine else '' }}</td>
     <td>{{ lg.prices_updated_at.strftime('%Y-%m-%d %H:%M UTC') if lg.prices_updated_at else 'never' }}</td></tr>
   {% endfor %}
