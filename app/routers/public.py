@@ -8,7 +8,7 @@ from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
 from ..templating import templates
-from ..tools import garish
+from ..tools import garish, t0
 
 router = APIRouter()
 
@@ -17,6 +17,11 @@ TOOLS = [
         "slug": "garish-power",
         "name": "The Garish Power",
         "summary": "Is turning in The Garish Power worth it?",
+    },
+    {
+        "slug": "t0-uniques",
+        "name": "T0 Uniques",
+        "summary": "Every top-tier unique and what it costs right now.",
     },
 ]
 
@@ -93,6 +98,45 @@ def garish_page(request: Request, card_price: str | None = None, session: Sessio
         {
             "league": league,
             "ev": ev.to_dict() if ev else None,
+            "thresholds": {"low_listings": settings.low_listing_threshold, "floor": settings.price_floor_chaos},
+        },
+    )
+
+
+def _parse_min_div(raw: str | None) -> float:
+    if raw is None or raw.strip() == "":
+        return settings.t0_min_divines
+    try:
+        v = float(raw)
+    except ValueError:
+        raise HTTPException(400, "min_div must be a number")
+    if v < 0:
+        raise HTTPException(400, "min_div must not be negative")
+    return v
+
+
+@router.get("/api/tools/t0-uniques")
+def api_t0(
+    min_div: str | None = Query(None, description="Price cutoff in divines (default from T0_MIN_DIVINES)"),
+    session: Session = Depends(get_session),
+):
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return t0.list_for_league(session, league.id, _parse_min_div(min_div)).to_dict()
+
+
+@router.get("/tools/t0-uniques", response_class=HTMLResponse)
+def t0_page(request: Request, min_div: str | None = None, session: Session = Depends(get_session)):
+    league = current_league(session)
+    data = t0.list_for_league(session, league.id, _parse_min_div(min_div)) if league else None
+    return templates.TemplateResponse(
+        request,
+        "t0.html",
+        {
+            "league": league,
+            "data": data.to_dict() if data else None,
+            "default_min": settings.t0_min_divines,
             "thresholds": {"low_listings": settings.low_listing_threshold, "floor": settings.price_floor_chaos},
         },
     )

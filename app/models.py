@@ -68,6 +68,7 @@ class ItemPrice(Base):
     icon: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Tooltip data from poe.ninja: {"implicit": [...], "explicit": [...], "flavour": "..."}
     details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    item_class: Mapped[int | None] = mapped_column(Integer, nullable=True)  # poe.ninja itemClass; 3 = normal unique
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

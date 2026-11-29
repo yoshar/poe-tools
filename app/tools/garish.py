@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..items import item_view
+from ..items import item_view, price_warnings
 from ..models import ItemPrice, League, Patch
 
 CARD_NAME = "The Garish Power"
@@ -57,13 +57,7 @@ class Evaluation:
         return asdict(self)
 
 
-def jewel_warnings(chaos: float | None, listings: int | None) -> list[str]:
-    w = []
-    if listings is not None and listings < settings.low_listing_threshold:
-        w.append(f"Only {listings} listings, so this price is unreliable")
-    if chaos is not None and chaos <= settings.price_floor_chaos:
-        w.append("At poe.ninja's price floor, so it may not actually sell")
-    return w
+jewel_warnings = price_warnings  # shared with the other tools (app/items.py)
 
 
 def card_warnings(volume: float | None) -> list[str]:

@@ -14,7 +14,13 @@ CATEGORIES: list[tuple[str, str]] = [
     ("Currency", "exchange"),  # also carries the divine rate; refreshed on its own from the nav bar
     ("UniqueJewel", "item"),
     ("DivinationCard", "exchange"),
+    # The rest of the unique categories, for the T0 uniques list.
+    ("UniqueWeapon", "item"),
+    ("UniqueArmour", "item"),
+    ("UniqueAccessory", "item"),
+    ("UniqueFlask", "item"),
 ]
+UNIQUE_CATEGORIES = ["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel"]
 KIND = dict(CATEGORIES)
 
 
@@ -32,6 +38,8 @@ class PriceLine:
     volume_chaos: float | None
     icon: str | None = None
     details: dict | None = None
+    # poe.ninja's itemClass: 3 = normal unique; other values are special frames (e.g. foil) priced separately.
+    item_class: int | None = None
 
 
 @dataclass
@@ -127,6 +135,7 @@ def parse_item_overview(data: dict) -> CategoryResult:
                 volume_chaos=None,
                 icon=ln.get("icon"),
                 details=_details(ln),
+                item_class=ln.get("itemClass"),
             )
         )
     return CategoryResult(lines=lines)

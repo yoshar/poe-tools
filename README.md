@@ -7,12 +7,16 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   outcome is equally likely, so the value of a turn-in is the plain average of the jewel prices. The card price
   defaults to poe.ninja and can be overridden on the page. Weak prices (fewer than 10 listings, or at the 1c
   floor) are flagged.
+- **T0 Uniques**: every unique worth at least a cutoff (default 50 divines, changeable on the page) with its
+  price in divines and chaos, most expensive first. "T0" is defined by price, so the list needs no upkeep between
+  leagues. Only plain copies are listed (no Foulborn, corrupted, 5L/6L or foil lines); variants such as
+  Mageblood's flask count get one row each. Weak prices (fewer than 10 listings) are flagged.
 
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
-  Unique Jewel overview. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  and the Unique Weapon, Armour, Accessory, Flask and Jewel overviews. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
   Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
 - **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
   follows: if you already made a patch with the new league's name (for example from the patch notes before
@@ -83,6 +87,7 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `LOW_LISTING_THRESHOLD` | 10 | Fewer listings than this marks a price as weak |
 | `PRICE_FLOOR_CHAOS` | 1 | Prices at or below this are flagged as at the floor |
 | `LOW_CARD_VOLUME_CHAOS` | 500 | Card trade volume below this flags the ninja card price |
+| `T0_MIN_DIVINES` | 50 | Default price cutoff (divines) for the T0 Uniques list |
 | `HISTORY_FULL_DAYS` | 7 | Days of hourly price history to keep before thinning to daily |
 
 ## Deploy on Railway

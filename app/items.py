@@ -6,6 +6,7 @@ PoE-style hover tooltip.
 """
 from urllib.parse import quote
 
+from .config import settings
 from .models import ItemPrice
 
 
@@ -22,3 +23,13 @@ def item_view(name: str, base_type: str | None = None, row: ItemPrice | None = N
         "wiki_url": wiki_url(name),
         "details": row.details if row else None,
     }
+
+
+def price_warnings(chaos: float | None, listings: int | None) -> list[str]:
+    """Weak-price warnings, following poe.ninja: few listings, or a price at the floor."""
+    w = []
+    if listings is not None and listings < settings.low_listing_threshold:
+        w.append(f"Only {listings} listings, so this price is unreliable")
+    if chaos is not None and chaos <= settings.price_floor_chaos:
+        w.append("At poe.ninja's price floor, so it may not actually sell")
+    return w
