@@ -1,0 +1,4 @@
+# Normalize line endings so Windows checkouts (CRLF) don't show every file as changed.
+* text=auto
+*.sh text eol=lf
+*.png binary
