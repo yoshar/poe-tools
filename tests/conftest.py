@@ -1,6 +1,11 @@
 import os
 
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://postgres:postgres@localhost:5432/poetools_test")
+# Tests always use a separate database so they never wipe the app's data.
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL",
+    os.environ.get("DATABASE_URL", "postgresql+psycopg://postgres:postgres@localhost:5432/poetools").rsplit("/", 1)[0]
+    + "/poetools_test",
+)
 os.environ["RUN_SCHEDULER"] = "false"
 os.environ["ADMIN_PASSWORD"] = "test-pass"
 

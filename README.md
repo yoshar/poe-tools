@@ -18,7 +18,27 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
-## Run locally
+## Run locally with Docker (the standard way to test)
+
+Needs Docker Desktop running.
+
+```bash
+docker compose up -d --build                  # start Postgres + the app, then open http://localhost:8000
+docker compose logs -f web                    # watch the app (Ctrl+C stops watching, not the app)
+docker compose run --rm web python -m pytest  # run the tests against the poetools_test database
+docker compose down                           # stop; the database is kept
+docker compose down -v                        # stop and wipe the local database
+```
+
+Migrations run on start, the Garish Power list is seeded into an empty database, and poe.ninja is fetched right
+away and then every 30 minutes. `/admin` password is `admin` (set `ADMIN_PASSWORD` to change it). Edits under
+`app/`, `alembic/` and `tests/` are picked up without a rebuild (the app reloads itself); after changing
+`requirements*.txt` run `up -d --build` again. Postgres is reachable on `localhost:5433` (user/password `postgres`).
+
+If you created the database volume before `poetools_test` was added, run
+`docker compose exec db createdb -U postgres poetools_test` once (or `down -v` to start fresh).
+
+## Run locally without Docker
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
