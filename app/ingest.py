@@ -6,15 +6,21 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import FetchLog, ItemPrice, League, PriceHistory, utcnow
-from .ninja import CATEGORIES, NinjaClient, NotModified
+from .models import FetchLog, ItemPrice, League, Patch, PriceHistory, utcnow
+from .patches import copy_patch, current_patch, set_current
+from .ninja import CATEGORIES, KIND, NinjaClient, NotModified
 
 log = logging.getLogger(__name__)
 
 HISTORY_MIN_GAP = timedelta(minutes=55)  # at most one history point per item per hour
 
 
-def sync_leagues(session: Session, client: NinjaClient) -> list[League]:
+def sync_leagues(session: Session, client: NinjaClient) -> League | None:
+    """Record poe.ninja's league list and return the current challenge league (listed first).
+
+    When the first league changes (a new league launched), the new one becomes current and the game data
+    rolls over to a patch for it: see `roll_patch_for_league`.
+    """
     listed = client.leagues()
     seen = set()
     for i, lg in enumerate(listed):
@@ -29,8 +35,42 @@ def sync_leagues(session: Session, client: NinjaClient) -> list[League]:
     for row in session.scalars(select(League)):
         if row.id not in seen:
             row.active = False
+    if not listed:
+        return current_league(session)
+    newest = session.get(League, listed[0]["id"])
+    previous = current_league(session)
+    if previous is None or previous.id != newest.id:
+        if previous is not None:
+            previous.is_current = False
+        newest.is_current = True
+        session.flush()
+        roll_patch_for_league(session, newest.name, had_previous=previous is not None)
     session.flush()
-    return list(session.scalars(select(League).where(League.active).order_by(League.sort_order)))
+    return newest
+
+
+def current_league(session: Session) -> League | None:
+    return session.scalar(select(League).where(League.is_current))
+
+
+def roll_patch_for_league(session: Session, league_name: str, had_previous: bool) -> None:
+    """Make sure the game data has a patch for a newly started league.
+
+    If a patch named after the league already exists (made ahead of time from the patch notes), it becomes
+    current. Otherwise the current patch is copied under the league's name and flagged for review, so the
+    tools keep working on launch day and the admin page shows what needs checking.
+    """
+    existing = session.scalar(select(Patch).where(Patch.name == league_name))
+    if existing is not None:
+        set_current(session, existing)
+        return
+    source = current_patch(session)
+    if source is None or not had_previous:
+        return  # first run on an empty database: the seed patch is already right
+    new = copy_patch(session, source, league_name)
+    new.needs_review = True
+    new.notes = f"Created automatically when {league_name} started. Check it against the patch notes."
+    log.info("league changed: created patch %s from %s", league_name, source.name)
 
 
 def _last_history_time(session: Session, league_id: str, category: str):
@@ -73,6 +113,8 @@ def store_category(session: Session, league: League, category: str, result) -> i
         row.divine_value = ln.divine_value
         row.listing_count = ln.listing_count
         row.volume_chaos = ln.volume_chaos
+        row.icon = ln.icon
+        row.details = ln.details
         row.updated_at = now
         if write_history:
             session.add(
@@ -90,8 +132,10 @@ def store_category(session: Session, league: League, category: str, result) -> i
     for key, row in existing.items():
         if key not in seen:
             session.delete(row)
-    if result.chaos_per_divine:
+    # The Currency exchange is the source of the divine rate; other categories only fill it in if missing.
+    if result.chaos_per_divine and (category == "Currency" or league.chaos_per_divine is None):
         league.chaos_per_divine = result.chaos_per_divine
+        league.rate_updated_at = now
     return len(seen)
 
 
@@ -122,9 +166,9 @@ def run_fetch(session: Session, client: NinjaClient) -> FetchLog:
     notes = []
     ok = True
     try:
-        leagues = sync_leagues(session, client)
+        league = sync_leagues(session, client)
         session.commit()
-        for league in leagues:
+        for league in [league] if league else []:
             changed = False
             for category, kind in CATEGORIES:
                 try:
@@ -160,3 +204,31 @@ def run_fetch(session: Session, client: NinjaClient) -> FetchLog:
     session.execute(delete(FetchLog).where(FetchLog.id.in_(old.scalar_subquery())))
     session.commit()
     return entry
+
+
+CURRENCY_MIN_AGE = timedelta(minutes=5)  # poe.ninja caches responses for about 5 minutes
+
+
+def refresh_currency(session: Session, client: NinjaClient) -> League | None:
+    """Refresh the current league's Currency prices (and so the divine rate), at most every 5 minutes."""
+    league = current_league(session)
+    if league is None:
+        return None
+    last = session.scalar(
+        select(ItemPrice.updated_at)
+        .where(ItemPrice.league_id == league.id, ItemPrice.category == "Currency")
+        .order_by(ItemPrice.updated_at.desc())
+        .limit(1)
+    )
+    now = utcnow()
+    if last is not None and last.tzinfo is None:
+        last = last.replace(tzinfo=now.tzinfo)
+    if last is not None and now - last < CURRENCY_MIN_AGE:
+        return league
+    try:
+        result = client.category(league.id, "Currency", KIND["Currency"])
+    except NotModified:
+        return league
+    store_category(session, league, "Currency", result)
+    session.commit()
+    return league

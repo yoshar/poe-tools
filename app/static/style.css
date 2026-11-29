@@ -57,7 +57,7 @@ button.link { border: none; background: none; color: var(--accent); padding: 6px
 .stats small { font-size: 13px; color: var(--muted); font-weight: 400; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
-th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .weak { color: var(--warn-text); cursor: help; }
@@ -67,3 +67,49 @@ th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .tag.del { color: var(--bad); }
 .notes { margin-top: 12px; padding-left: 18px; }
 pre { margin: 0; white-space: pre-wrap; }
+
+/* --- nav divine rate --- */
+.topbar { flex-wrap: wrap; }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.league-name { font-size: 13px; color: var(--muted); }
+.rate-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rate-chip:hover { border-color: var(--accent); }
+.rate-label { font-weight: 400; color: var(--muted); }
+.rate-refresh { color: var(--accent); display: inline-block; }
+.rate-chip.loading .rate-refresh { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* --- buttons --- */
+.btn { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; white-space: nowrap; }
+.btn:hover { filter: brightness(1.08); }
+@media (prefers-color-scheme: dark) { .btn { color: #1a1206; } }
+
+/* --- card price callout --- */
+.callout { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between;
+  background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+.callout-label { font-size: 13px; color: var(--muted); }
+.callout-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.callout-value small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.callout-warn { font-size: 13px; color: var(--warn-text); }
+.callout-override { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 360px); }
+.callout-override label { font-size: 13px; color: var(--muted); }
+.override-row { display: flex; gap: 8px; }
+.override-row input { flex: 1; min-width: 0; }
+
+/* --- jewel rows --- */
+.item-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #af6025; font-weight: 600; }
+.item-link:hover span { text-decoration: underline; }
+.item-icon { width: 28px; height: 28px; flex: none; object-fit: contain; }
+@media (prefers-color-scheme: dark) { .item-link { color: #e0904a; } }
+
+/* --- PoE-style tooltip (always dark, like the game) --- */
+.item-tooltip { position: fixed; z-index: 50; max-width: 380px; pointer-events: none; background: #0b0806; isolation: isolate;
+  border: 1px solid #af6025; color: #7f7f7f; font: 14px/1.35 "Fontin SmallCaps", Georgia, serif; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.tt-header { background: linear-gradient(#3a1f0c, #24140a); border-bottom: 1px solid #af6025; padding: 6px 12px; }
+.tt-name, .tt-base { color: #af6025; font-size: 17px; }
+.tt-body { padding: 8px 14px 10px; }
+.tt-sep { height: 1px; margin: 7px auto; width: 80%; background: linear-gradient(90deg, transparent, #af6025, transparent); }
+.tt-mod { color: #8888ff; }
+.tt-mutated { color: #c87fe0; }
+.tt-prop b { color: #fff; font-weight: 400; }
+.tt-flavour { color: #af6025; font-style: italic; }

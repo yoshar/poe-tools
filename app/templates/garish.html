@@ -5,23 +5,26 @@
 <p class="muted">4 cards turn in for 1 random unique jewel from the list below, each equally likely.
 Is that worth more than selling the cards?</p>
 
-{% if not leagues %}
+{% if not ev %}
 <p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
 {% else %}
-<form class="controls" id="controls" method="get" action="/tools/garish-power">
-  <label>League
-    <select name="league" id="league">
-      {% for lg in leagues %}<option value="{{ lg.id }}" {% if lg.id == league %}selected{% endif %}>{{ lg.name }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Card price (chaos each)
-    <input type="number" name="card_price" id="card_price" min="0" step="any" inputmode="decimal"
-           placeholder="poe.ninja price" value="{{ ev.card_price_used if ev.card_price_overridden else '' }}">
-  </label>
-  <button type="button" id="reset" class="link">Use poe.ninja price</button>
-  <noscript><button type="submit">Update</button></noscript>
-</form>
-<p class="muted small" id="ninja-card"></p>
+<section class="callout" id="card-box">
+  <div class="callout-main">
+    <div class="callout-label">The Garish Power on poe.ninja ({{ league.name }})</div>
+    <div class="callout-value"><span id="ninja-price">–</span><small id="ninja-meta"></small></div>
+    <div class="callout-warn" id="card-warn"></div>
+  </div>
+  <form class="callout-override" id="controls" method="get" action="/tools/garish-power">
+    <label for="card_price">Your card price (chaos each)</label>
+    <div class="override-row">
+      <input type="number" name="card_price" id="card_price" min="0" step="any" inputmode="decimal"
+             placeholder="Leave empty to use poe.ninja" value="{{ ev.card_price_used if ev.card_price_overridden else '' }}">
+      <button type="button" id="reset" class="btn">Use poe.ninja price</button>
+    </div>
+    <div class="small muted" id="price-source"></div>
+    <noscript><button type="submit" class="btn">Update</button></noscript>
+  </form>
+</section>
 
 <section class="results" id="results"></section>
 
@@ -34,11 +37,13 @@ Is that worth more than selling the cards?</p>
 </table>
 </div>
 <ul class="notes small muted">
+  <li>Hover a jewel to see its mods. Click it to open its PoE Wiki page.</li>
   <li>Warnings follow poe.ninja: fewer than {{ thresholds.low_listings }} listings, or a price at the {{ thresholds.floor|round(0)|int }}c floor, means the price is unreliable.</li>
   <li>Prices are listing-based estimates from poe.ninja, not sale prices. Selling also costs undercutting and time.</li>
   <li>Only the plain versions count. Foulborn and corrupted copies can't come from the card.</li>
 </ul>
+<div class="item-tooltip" id="tooltip" role="tooltip" hidden></div>
 <script id="initial" type="application/json">{{ ev | tojson }}</script>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/garish.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/tooltip.js"></script><script src="/static/garish.js"></script>{% endblock %}

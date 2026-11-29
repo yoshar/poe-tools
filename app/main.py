@@ -40,6 +40,17 @@ app.include_router(admin.router)
 templates.env.globals["is_admin"] = is_admin
 
 
+def nav_league():
+    """Current league and divine rate for the nav bar on every page."""
+    from .ingest import current_league
+
+    with SessionLocal() as session:
+        return current_league(session)
+
+
+templates.env.globals["nav_league"] = nav_league
+
+
 @app.exception_handler(NeedsLogin)
 async def needs_login(request: Request, exc: NeedsLogin):
     return RedirectResponse("/admin/login", status_code=303)

@@ -5,6 +5,7 @@ so the expected value of a turn-in is the plain average of the outcome prices.
 """
 from dataclasses import asdict, dataclass, field
 from statistics import mean, median
+from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +26,13 @@ class JewelRow:
     warnings: list[str] = field(default_factory=list)
     share: float | None = None
     beats_cost: bool | None = None
+    icon: str | None = None
+    details: dict | None = None
+    wiki_url: str = ""
+
+
+def wiki_url(name: str) -> str:
+    return "https://www.poewiki.net/wiki/" + quote(name.replace(" ", "_"), safe="_'")
 
 
 @dataclass
@@ -80,16 +88,21 @@ def evaluate(
     chaos_per_divine: float | None = None,
     prices_updated_at: str | None = None,
     cards_per_set: int = CARDS_PER_SET,
+    item_info: dict[str, tuple[str | None, dict | None]] | None = None,
 ) -> Evaluation:
     """Pure calculation; `jewel_prices` maps jewel name -> (chaos value, listing count)."""
     rows, missing = [], []
+    item_info = item_info or {}
     for name, base in outcomes:
         if name in jewel_prices:
             chaos, listings = jewel_prices[name]
-            rows.append(JewelRow(name, base, chaos, listings, jewel_warnings(chaos, listings)))
+            row = JewelRow(name, base, chaos, listings, jewel_warnings(chaos, listings))
         else:
             missing.append(name)
-            rows.append(JewelRow(name, base, None, None, ["No poe.ninja price in this league"]))
+            row = JewelRow(name, base, None, None, ["No poe.ninja price in this league"])
+        row.icon, row.details = item_info.get(name, (None, None))
+        row.wiki_url = wiki_url(name)
+        rows.append(row)
 
     used = card_price_override if card_price_override is not None else card_price_ninja
     ev = Evaluation(
@@ -141,7 +154,7 @@ def current_outcomes(session: Session) -> list[tuple[str, str]]:
     return [(o.name, o.base_type) for o in patch.garish_outcomes]
 
 
-def pick_jewel_prices(rows: list[ItemPrice], wanted: set[str]) -> dict[str, tuple[float | None, int | None]]:
+def pick_jewel_lines(rows: list[ItemPrice], wanted: set[str]) -> dict[str, ItemPrice]:
     """Plain (non-Foulborn, uncorrupted, no variant) copy of each wanted jewel.
 
     Foulborn jewels are listed under their own name ("Foulborn X"), so matching the exact name already
@@ -154,7 +167,7 @@ def pick_jewel_prices(rows: list[ItemPrice], wanted: set[str]) -> dict[str, tupl
         cur = best.get(r.name)
         if cur is None or (r.listing_count or 0) > (cur.listing_count or 0):
             best[r.name] = r
-    return {n: (r.chaos_value, r.listing_count) for n, r in best.items()}
+    return best
 
 
 def evaluate_for_league(session: Session, league_id: str, card_price_override: float | None = None) -> Evaluation | None:
@@ -175,10 +188,12 @@ def evaluate_for_league(session: Session, league_id: str, card_price_override: f
             ItemPrice.league_id == league_id, ItemPrice.category == "DivinationCard", ItemPrice.name == CARD_NAME
         )
     )
+    picked = pick_jewel_lines(jewels, wanted)
     return evaluate(
         league=league.id,
         outcomes=outcomes,
-        jewel_prices=pick_jewel_prices(jewels, wanted),
+        jewel_prices={n: (r.chaos_value, r.listing_count) for n, r in picked.items()},
+        item_info={n: (r.icon, r.details) for n, r in picked.items()},
         card_price_ninja=card.chaos_value if card else None,
         card_volume_chaos=card.volume_chaos if card else None,
         card_price_override=card_price_override,

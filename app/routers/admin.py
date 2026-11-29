@@ -106,6 +106,13 @@ def make_current(patch_id: int, session: Session = Depends(get_session)):
     return _back(f"/admin/patches/{patch_id}")
 
 
+@router.post("/patches/{patch_id}/reviewed", dependencies=[Depends(require_admin)])
+def mark_reviewed(patch_id: int, session: Session = Depends(get_session)):
+    _get_patch(session, patch_id).needs_review = False
+    session.commit()
+    return _back(f"/admin/patches/{patch_id}")
+
+
 @router.post("/patches/{patch_id}/notes", dependencies=[Depends(require_admin)])
 def save_notes(patch_id: int, notes: str = Form(""), session: Session = Depends(get_session)):
     _get_patch(session, patch_id).notes = notes

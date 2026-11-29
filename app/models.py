@@ -10,6 +10,7 @@ Two kinds of data live here:
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     Float,
@@ -39,7 +40,10 @@ class League(Base):
     name: Mapped[str] = mapped_column(String(100))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)  # still listed by poe.ninja
+    # The current challenge league (poe.ninja lists it first). Only this league is fetched and shown.
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     chaos_per_divine: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rate_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     prices_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -61,6 +65,9 @@ class ItemPrice(Base):
     divine_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     listing_count: Mapped[int | None] = mapped_column(Integer, nullable=True)  # stash items only
     volume_chaos: Mapped[float | None] = mapped_column(Float, nullable=True)  # exchange items only
+    icon: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Tooltip data from poe.ninja: {"implicit": [...], "explicit": [...], "flavour": "..."}
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -97,6 +104,8 @@ class Patch(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)  # e.g. "Covens" or "3.28"
     is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Set when a patch was created automatically at a league change and hasn't been checked yet.
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     notes: Mapped[str] = mapped_column(Text, default="")
     copied_from_id: Mapped[int | None] = mapped_column(ForeignKey("patches.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

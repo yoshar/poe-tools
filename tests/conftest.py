@@ -30,7 +30,7 @@ def session():
         yield s
 
 
-def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None):
+def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None, currency=None):
     def handler(request: httpx.Request) -> httpx.Response:
         if calls is not None:
             calls.append(str(request.url))
@@ -41,6 +41,8 @@ def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None):
         t = request.url.params.get("type")
         if path.endswith("/stash/current/item/overview") and t == "UniqueJewel":
             return httpx.Response(200, json=jewels if jewels is not None else fx.UNIQUE_JEWELS, headers={"ETag": '"j1"'})
+        if path.endswith("/exchange/current/overview") and t == "Currency":
+            return httpx.Response(200, json=currency if currency is not None else fx.CURRENCY)
         if path.endswith("/exchange/current/overview") and t == "DivinationCard":
             return httpx.Response(200, json=cards if cards is not None else fx.DIVINATION_CARDS)
         return httpx.Response(404)

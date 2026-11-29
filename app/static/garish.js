@@ -1,11 +1,14 @@
 (function () {
   const initialEl = document.getElementById("initial");
   if (!initialEl) return;
-  const leagueEl = document.getElementById("league");
   const priceEl = document.getElementById("card_price");
   const resultsEl = document.getElementById("results");
   const tbody = document.querySelector("#jewels tbody");
-  const ninjaCardEl = document.getElementById("ninja-card");
+  const ninjaPriceEl = document.getElementById("ninja-price");
+  const ninjaMetaEl = document.getElementById("ninja-meta");
+  const cardWarnEl = document.getElementById("card-warn");
+  const sourceEl = document.getElementById("price-source");
+  let last = null;
 
   const c = (v, d = 1) => (v == null ? "–" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
   const pct = (v) => (v == null ? "–" : (v * 100).toFixed(1) + "%");
@@ -22,18 +25,26 @@
     return Math.round(mins / 60) + " h ago";
   }
 
+  const currentRate = (ev) => {
+    const chip = document.getElementById("divine-rate");
+    return (chip && Number(chip.dataset.rate)) || ev.chaos_per_divine;
+  };
+
   function render(ev) {
-    const rate = ev.chaos_per_divine;
-    ninjaCardEl.innerHTML =
-      `poe.ninja card price: <b>${c(ev.card_price_ninja, 2)}c</b>` +
+    last = ev;
+    const rate = currentRate(ev);
+    ninjaPriceEl.textContent = ev.card_price_ninja == null ? "No price" : c(ev.card_price_ninja, 2) + "c";
+    ninjaMetaEl.textContent =
       (ev.card_volume_chaos != null ? ` · volume ${c(ev.card_volume_chaos, 0)}c` : "") +
-      (rate ? ` · 1 div = ${c(rate)}c` : "") +
-      ` · prices updated ${ago(ev.prices_updated_at)}` +
-      (ev.card_price_overridden ? ` · <b>using your price</b>` : "");
+      ` · updated ${ago(ev.prices_updated_at)}`;
+    cardWarnEl.textContent = ev.card_warnings.join(" ");
+    cardWarnEl.hidden = !ev.card_warnings.length;
+    sourceEl.innerHTML = ev.card_price_overridden
+      ? `Using <b>your price</b> of ${c(ev.card_price_used, 2)}c.`
+      : "Using the poe.ninja price.";
 
     const warnings = [];
     if (ev.card_price_used == null) warnings.push("poe.ninja has no price for The Garish Power in this league. Type a card price above.");
-    ev.card_warnings.forEach((w) => warnings.push("Card: " + w));
     if (ev.missing.length) warnings.push(`No poe.ninja price for ${ev.missing.join(", ")}. They are left out of the average.`);
     const weak = ev.jewels.filter((j) => j.chaos != null && j.warnings.length);
     const weakShare = weak.reduce((s, j) => s + (j.share || 0), 0);
@@ -57,7 +68,10 @@
     tbody.innerHTML = ev.jewels
       .map(
         (j) => `<tr class="${j.warnings.length ? "weak-row" : ""}">
-        <td>${esc(j.name)}${warnIcon(j.warnings)}</td><td>${esc(j.base_type)}</td>
+        <td><a class="item-link" href="${esc(j.wiki_url)}" target="_blank" rel="noopener"
+              data-item="${esc(JSON.stringify({ name: j.name, base_type: j.base_type, details: j.details }))}">${
+          j.icon ? `<img class="item-icon" src="${esc(j.icon)}" alt="" width="28" height="28" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="item-icon"></span>`
+        }<span>${esc(j.name)}</span></a>${warnIcon(j.warnings)}</td><td>${esc(j.base_type)}</td>
         <td class="num">${c(j.chaos)}</td><td class="num">${div(j.chaos, rate)}</td>
         <td class="num">${j.listing_count == null ? "–" : j.listing_count}</td>
         <td>${j.beats_cost == null ? "–" : j.beats_cost ? "Yes" : "No"}</td>
@@ -69,9 +83,10 @@
   let timer = null;
   let seq = 0;
   async function refresh() {
-    const params = new URLSearchParams({ league: leagueEl.value });
+    const params = new URLSearchParams();
     if (priceEl.value.trim() !== "") params.set("card_price", priceEl.value.trim());
-    history.replaceState(null, "", "/tools/garish-power?" + params);
+    const qs = params.toString();
+    history.replaceState(null, "", "/tools/garish-power" + (qs ? "?" + qs : ""));
     const mine = ++seq;
     const r = await fetch("/api/tools/garish-power?" + params);
     if (!r.ok || mine !== seq) return;
@@ -82,7 +97,8 @@
     timer = setTimeout(refresh, 250);
   };
 
-  leagueEl.addEventListener("change", refresh);
+  document.addEventListener("divine-rate", () => last && render(last));
+  window.ItemTooltip.attach(document.getElementById("jewels"), document.getElementById("tooltip"));
   priceEl.addEventListener("input", soon);
   document.getElementById("reset").addEventListener("click", () => {
     priceEl.value = "";
