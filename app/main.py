@@ -50,6 +50,20 @@ def nav_league():
 
 templates.env.globals["nav_league"] = nav_league
 
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def static_url(name: str) -> str:
+    """URL for a static file with its modification time appended, so browsers fetch new versions after a change."""
+    try:
+        v = int((STATIC_DIR / name).stat().st_mtime)
+    except OSError:
+        v = 0
+    return f"/static/{name}?v={v}"
+
+
+templates.env.globals["static_url"] = static_url
+
 
 @app.exception_handler(NeedsLogin)
 async def needs_login(request: Request, exc: NeedsLogin):

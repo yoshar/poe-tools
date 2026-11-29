@@ -46,4 +46,4 @@ Is that worth more than selling the cards?</p>
 <script id="initial" type="application/json">{{ ev | tojson }}</script>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/tooltip.js"></script><script src="/static/garish.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('tooltip.js') }}"></script><script src="{{ static_url('garish.js') }}"></script>{% endblock %}
