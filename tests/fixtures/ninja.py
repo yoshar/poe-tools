@@ -66,3 +66,43 @@ DIVINATION_CARDS = {
         {"id": "the-doctor", "primaryValue": 5700, "volumePrimaryValue": 120000, "maxVolumeCurrency": "divine", "maxVolumeRate": 0.026},
     ],
 }
+
+
+def _unique(name, base, chaos, listings, variant=None, links=None, corrupted=False, item_class=3):
+    slug = (name + "-" + (variant or "") + "-" + base).lower().replace(" ", "-").replace("'", "")
+    d = {"id": abs(hash(slug)) % 10**6, "name": name, "baseType": base, "detailsId": slug, "itemClass": item_class,
+         "chaosValue": chaos, "divineValue": round(chaos / 151.5, 2), "listingCount": listings,
+         "icon": "https://web.poecdn.com/gen/image/x/" + name.replace(" ", "") + ".png"}
+    if variant:
+        d["variant"] = variant
+    if links:
+        d["links"] = links
+    if corrupted:
+        d["corrupted"] = True
+    return d
+
+
+# Shapes and prices taken from poe.ninja Covens on 2026-11-29 (divine = 151.5c in these fixtures).
+UNIQUE_ACCESSORIES = {
+    "lines": [
+        _unique("Foulborn Headhunter", "Leather Belt", 1998 * 151.5, 13, variant="Minimap Icons"),
+        _unique("Mageblood", "Heavy Belt", 3197 * 151.5, 3, variant="5 Flasks", item_class=10),  # foil
+        _unique("Original Sin", "Amethyst Ring", 1650 * 151.5, 33),
+        _unique("Mageblood", "Heavy Belt", 278 * 151.5, 251, variant="4 Flasks"),
+        _unique("Headhunter", "Leather Belt", 208.6 * 151.5, 217),
+        _unique("Headhunter", "Leather Belt", 150 * 151.5, 4, corrupted=True),
+        _unique("Stranglegasp", "Onyx Amulet", 179.6 * 151.5, 17),
+        _unique("Mageblood", "Heavy Belt", 89.6 * 151.5, 81, variant="2 Flasks"),
+        _unique("Uzaza's Valley", "Sapphire Ring", 39.9 * 151.5, 70),
+    ]
+}
+UNIQUE_WEAPONS = {
+    "lines": [
+        _unique("The Golden Charlatan", "Lion Sword", 104.7 * 151.5, 38, links=6),
+        _unique("The Golden Charlatan", "Lion Sword", 104 * 151.5, 7),
+        _unique("Kingmaker", "Despot Axe", 30 * 151.5, 37),
+        _unique("Soul Taker", "Siege Axe", 28 * 151.5, 74),
+        _unique("Soul Taker", "Siege Axe", 35 * 151.5, 3, links=6),
+        _unique("Varunastra", "Vaal Blade", 1.42 * 151.5, 4),
+    ]
+}

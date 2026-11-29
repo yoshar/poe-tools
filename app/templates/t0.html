@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}T0 Uniques · PoE Tools{% endblock %}
+{% block content %}
+<h1>T0 Uniques</h1>
+
+{% if not data %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<div class="controls">
+  <label for="search">Search
+    <input type="search" id="search" placeholder="Name, base, type, variant…" autocomplete="off">
+  </label>
+</div>
+<p class="small muted" id="summary"></p>
+<div id="warnings"></div>
+
+<div class="table-wrap">
+<table id="uniques" class="sortable">
+  <thead><tr>
+    <th data-key="name">Unique</th><th data-key="base_type">Base</th><th data-key="item_class">Type</th>
+    <th data-key="divines" class="num">Price (div)</th><th data-key="chaos" class="num">Price (c)</th>
+    <th data-key="listing_count" class="num">Listings</th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<ul class="notes small muted">
+  <li>T0 is the rarest unique drop tier. The list comes from the PoE Wiki's
+    <a href="https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers" target="_blank" rel="noopener">analysis of unique item tiers</a>.</li>
+  <li>Only plain copies are priced. Foulborn, corrupted, 5-link/6-link and foil versions are priced separately on poe.ninja and left out.</li>
+  <li>Items with variants (like Mageblood's flask count) get one row per variant.</li>
+  <li>Click a column header to sort. Hover a unique to see its mods; click it to open its PoE Wiki page.</li>
+  <li>Warnings follow poe.ninja: fewer than {{ thresholds.low_listings }} listings means the price is unreliable.</li>
+</ul>
+<script id="initial" type="application/json">{{ data | tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('t0.js') }}"></script>{% endblock %}

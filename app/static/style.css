@@ -117,3 +117,12 @@ pre { margin: 0; white-space: pre-wrap; }
 .tt-mutated { color: #c87fe0; }
 .tt-prop b { color: #fff; font-weight: 400; }
 .tt-flavour { color: #af6025; font-style: italic; }
+/* --- sortable tables --- */
+table.sortable th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
+table.sortable th[data-key]:hover { color: var(--text); }
+table.sortable th[data-key]::after { content: "↕"; opacity: 0.35; margin-left: 4px; font-size: 11px; }
+table.sortable th.sorted { color: var(--text); }
+table.sortable th.sorted[data-dir="asc"]::after { content: "▲"; opacity: 0.8; }
+table.sortable th.sorted[data-dir="desc"]::after { content: "▼"; opacity: 0.8; }
+.note-mark { color: var(--muted); cursor: help; font-size: 13px; }
+input[type="search"] { min-width: min(100%, 320px); }

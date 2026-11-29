@@ -41,6 +41,12 @@ def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None, curr
         t = request.url.params.get("type")
         if path.endswith("/stash/current/item/overview") and t == "UniqueJewel":
             return httpx.Response(200, json=jewels if jewels is not None else fx.UNIQUE_JEWELS, headers={"ETag": '"j1"'})
+        if path.endswith("/stash/current/item/overview") and t == "UniqueAccessory":
+            return httpx.Response(200, json=fx.UNIQUE_ACCESSORIES)
+        if path.endswith("/stash/current/item/overview") and t == "UniqueWeapon":
+            return httpx.Response(200, json=fx.UNIQUE_WEAPONS)
+        if path.endswith("/stash/current/item/overview") and t in ("UniqueArmour", "UniqueFlask"):
+            return httpx.Response(200, json={"lines": []})
         if path.endswith("/exchange/current/overview") and t == "Currency":
             return httpx.Response(200, json=currency if currency is not None else fx.CURRENCY)
         if path.endswith("/exchange/current/overview") and t == "DivinationCard":

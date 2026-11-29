@@ -7,12 +7,17 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   outcome is equally likely, so the value of a turn-in is the plain average of the jewel prices. The card price
   defaults to poe.ninja and can be overridden on the page. Weak prices (fewer than 10 listings, or at the 1c
   floor) are flagged.
+- **T0 Uniques**: the current price of every tier 0 unique (the rarest drop tier), in divines and chaos, with
+  search and sortable columns. The list of T0s comes from the PoE Wiki's
+  [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
+  game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
+  foil lines); variants such as Mageblood's flask count get one row each.
 
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
-  Unique Jewel overview. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  and the Unique Weapon, Armour, Accessory, Flask and Jewel overviews. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
   Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
 - **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
   follows: if you already made a patch with the new league's name (for example from the patch notes before
@@ -20,7 +25,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
   day).
-- **Game data you maintain** (Garish Power outcomes now, scry map pools next) is grouped into **patches**. At the
+- **Game data you maintain** (Garish Power outcomes and the T0 unique list now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 

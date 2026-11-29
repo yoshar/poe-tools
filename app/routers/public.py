@@ -8,7 +8,7 @@ from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
 from ..templating import templates
-from ..tools import garish
+from ..tools import garish, t0
 
 router = APIRouter()
 
@@ -17,6 +17,11 @@ TOOLS = [
         "slug": "garish-power",
         "name": "The Garish Power",
         "summary": "Is turning in The Garish Power worth it?",
+    },
+    {
+        "slug": "t0-uniques",
+        "name": "T0 Uniques",
+        "summary": "What every tier 0 unique costs right now.",
     },
 ]
 
@@ -94,5 +99,29 @@ def garish_page(request: Request, card_price: str | None = None, session: Sessio
             "league": league,
             "ev": ev.to_dict() if ev else None,
             "thresholds": {"low_listings": settings.low_listing_threshold, "floor": settings.price_floor_chaos},
+        },
+    )
+
+
+
+@router.get("/api/tools/t0-uniques")
+def api_t0(session: Session = Depends(get_session)):
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return t0.list_for_league(session, league.id).to_dict()
+
+
+@router.get("/tools/t0-uniques", response_class=HTMLResponse)
+def t0_page(request: Request, session: Session = Depends(get_session)):
+    league = current_league(session)
+    data = t0.list_for_league(session, league.id) if league else None
+    return templates.TemplateResponse(
+        request,
+        "t0.html",
+        {
+            "league": league,
+            "data": data.to_dict() if data else None,
+            "thresholds": {"low_listings": settings.low_listing_threshold},
         },
     )

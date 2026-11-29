@@ -115,6 +115,7 @@ def store_category(session: Session, league: League, category: str, result) -> i
         row.volume_chaos = ln.volume_chaos
         row.icon = ln.icon
         row.details = ln.details
+        row.item_class = ln.item_class
         row.updated_at = now
         if write_history:
             session.add(

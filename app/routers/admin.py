@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from ..auth import check_password, require_admin
 from ..db import get_session
 from ..ingest import run_fetch
-from ..models import FetchLog, GarishOutcome, League, Patch
-from ..patches import copy_patch, current_patch, garish_diff, set_current
+from ..models import FetchLog, GarishOutcome, League, Patch, T0Unique
+from ..patches import copy_patch, current_patch, garish_diff, set_current, t0_diff
 from ..ninja import NinjaClient
 from ..templating import templates
 
@@ -95,7 +95,12 @@ def patch_page(request: Request, patch_id: int, session: Session = Depends(get_s
     return templates.TemplateResponse(
         request,
         "admin/patch.html",
-        {"patch": patch, "previous": previous, "diff": garish_diff(patch, previous)},
+        {
+            "patch": patch,
+            "previous": previous,
+            "diff": garish_diff(patch, previous),
+            "t0_diff": t0_diff(patch, previous),
+        },
     )
 
 
@@ -175,3 +180,31 @@ async def import_outcomes(patch_id: int, file: UploadFile, session: Session = De
     patch.garish_outcomes.extend(outcomes)
     session.commit()
     return _back(f"/admin/patches/{patch_id}")
+
+
+@router.post("/patches/{patch_id}/t0", dependencies=[Depends(require_admin)])
+def add_t0(
+    patch_id: int,
+    name: str = Form(...),
+    base_type: str = Form(""),
+    item_class: str = Form(""),
+    note: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    patch = _get_patch(session, patch_id)
+    name = name.strip()
+    if name and name not in {u.name for u in patch.t0_uniques}:
+        patch.t0_uniques.append(
+            T0Unique(name=name, base_type=base_type.strip(), item_class=item_class.strip(), note=note.strip())
+        )
+        session.commit()
+    return _back(f"/admin/patches/{patch_id}#t0")
+
+
+@router.post("/patches/{patch_id}/t0/{unique_id}/delete", dependencies=[Depends(require_admin)])
+def remove_t0(patch_id: int, unique_id: int, session: Session = Depends(get_session)):
+    u = session.get(T0Unique, unique_id)
+    if u and u.patch_id == patch_id:
+        session.delete(u)
+        session.commit()
+    return _back(f"/admin/patches/{patch_id}#t0")
