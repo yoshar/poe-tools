@@ -1,0 +1,48 @@
+name: poe-tools
+
+# Local test environment: Postgres + the web app. See "Run locally with Docker" in the README.
+#   Start:  docker compose up -d --build     then open http://localhost:8000
+#   Tests:  docker compose run --rm web python -m pytest
+#   Stop:   docker compose down             (data is kept)
+#   Wipe:   docker compose down -v          (deletes the local database)
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: poetools
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    ports:
+      - "127.0.0.1:5433:5432"   # for a local SQL client; the app uses the internal network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d poetools"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/poetools
+      SECRET_KEY: local-dev-only
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+    # --reload picks up edits to app/ without a rebuild.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - ./app:/srv/app
+      - ./alembic:/srv/alembic
+      - ./tests:/srv/tests
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  pgdata:
