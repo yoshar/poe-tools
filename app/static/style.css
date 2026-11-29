@@ -84,13 +84,15 @@ pre { margin: 0; white-space: pre-wrap; }
 @media (prefers-color-scheme: dark) { .btn { color: #1a1206; } }
 
 /* --- card price callout --- */
-.callout { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between;
+.callout { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between;
   background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
 .callout-label { font-size: 13px; color: var(--muted); }
 .callout-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .callout-value small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
 .callout-warn { font-size: 13px; color: var(--warn-text); }
-.callout-override { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 360px); }
+.callout-warn[hidden], .callout-warn:empty { display: none; }
+.callout-main, .callout-override { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.callout-override { min-width: min(100%, 360px); }
 .callout-override label { font-size: 13px; color: var(--muted); }
 .override-row { display: flex; gap: 8px; }
 .override-row input { flex: 1; min-width: 0; }
