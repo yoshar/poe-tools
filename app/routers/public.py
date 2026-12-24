@@ -7,8 +7,9 @@ from ..db import get_session
 from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
+from ..patches import current_patch
 from ..templating import templates
-from ..tools import garish, t0
+from ..tools import garish, gems, t0
 
 router = APIRouter()
 
@@ -23,18 +24,23 @@ TOOLS = [
         "name": "T0 Uniques",
         "summary": "What every tier 0 unique costs right now.",
     },
+    {
+        "slug": "gem-corruption",
+        "name": "Gem Corruption",
+        "summary": "Which gems are worth corrupting, and which to level.",
+    },
 ]
 
 
-def _parse_price(raw: str | None) -> float | None:
+def _parse_price(raw: str | None, name: str = "card_price") -> float | None:
     if raw is None or raw.strip() == "":
         return None
     try:
         v = float(raw)
     except ValueError:
-        raise HTTPException(400, "card_price must be a number")
+        raise HTTPException(400, f"{name} must be a number")
     if v < 0:
-        raise HTTPException(400, "card_price must not be negative")
+        raise HTTPException(400, f"{name} must not be negative")
     return v
 
 
@@ -122,6 +128,52 @@ def t0_page(request: Request, session: Session = Depends(get_session)):
         {
             "league": league,
             "data": data.to_dict() if data else None,
+            "thresholds": {"low_listings": settings.low_listing_threshold},
+        },
+    )
+
+
+def _gem_costs(vaal_cost: str | None = None, lens_cost: str | None = None) -> dict:
+    return {
+        "vaal_cost": _parse_price(vaal_cost, "vaal_cost"),
+        "lens_cost": _parse_price(lens_cost, "lens_cost"),
+    }
+
+
+@router.get("/api/tools/gem-corruption")
+def api_gems(costs: dict = Depends(_gem_costs), session: Session = Depends(get_session)):
+    """Every gem's corruption profit, and what leveling each one adds."""
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return gems.market_for_league(session, league, **costs)
+
+
+@router.get("/api/tools/gem-corruption/gem")
+def api_gem(
+    name: str,
+    gem_cost: str | None = Query(None, description="What the uncorrupted gem costs you (chaos)"),
+    costs: dict = Depends(_gem_costs),
+    session: Session = Depends(get_session),
+):
+    """One gem with every corruption result, its chance and its price."""
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    data = gems.gem_for_league(session, league, name, gem_cost=_parse_price(gem_cost, "gem_cost"), **costs)
+    if data is None:
+        raise HTTPException(404, "No such gem")
+    return data
+
+
+@router.get("/tools/gem-corruption", response_class=HTMLResponse)
+def gems_page(request: Request, session: Session = Depends(get_session)):
+    return templates.TemplateResponse(
+        request,
+        "gems.html",
+        {
+            "league": current_league(session),
+            "rules": gems.rules_for(current_patch(session)),
             "thresholds": {"low_listings": settings.low_listing_threshold},
         },
     )

@@ -47,6 +47,10 @@ def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None, curr
             return httpx.Response(200, json=fx.UNIQUE_WEAPONS)
         if path.endswith("/stash/current/item/overview") and t in ("UniqueArmour", "UniqueFlask"):
             return httpx.Response(200, json={"lines": []})
+        if path.endswith("/stash/current/item/overview") and t == "IncursionTemple":
+            return httpx.Response(200, json=fx.TEMPLES)
+        if path.endswith("/stash/current/item/overview") and t == "SkillGem":
+            return httpx.Response(200, json=fx.SKILL_GEMS)
         if path.endswith("/exchange/current/overview") and t == "Currency":
             return httpx.Response(200, json=currency if currency is not None else fx.CURRENCY)
         if path.endswith("/exchange/current/overview") and t == "DivinationCard":

@@ -19,6 +19,8 @@ CATEGORIES: list[tuple[str, str]] = [
     ("UniqueArmour", "item"),
     ("UniqueAccessory", "item"),
     ("UniqueFlask", "item"),
+    ("IncursionTemple", "item"),  # Doryani's Institute temples, for the Lapidary Lens
+    ("SkillGem", "item"),  # skill, support, Vaal and awakened gems, one line per level/quality/corruption
 ]
 UNIQUE_CATEGORIES = ["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel"]
 KIND = dict(CATEGORIES)
@@ -40,6 +42,8 @@ class PriceLine:
     details: dict | None = None
     # poe.ninja's itemClass: 3 = normal unique; other values are special frames (e.g. foil) priced separately.
     item_class: int | None = None
+    gem_level: int | None = None
+    gem_quality: int | None = None
 
 
 @dataclass
@@ -136,6 +140,8 @@ def parse_item_overview(data: dict) -> CategoryResult:
                 icon=ln.get("icon"),
                 details=_details(ln),
                 item_class=ln.get("itemClass"),
+                gem_level=ln.get("gemLevel") or None,
+                gem_quality=ln.get("gemQuality") or None,
             )
         )
     return CategoryResult(lines=lines)

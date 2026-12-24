@@ -71,4 +71,20 @@
   <input name="note" placeholder="Note (optional)">
   <button type="submit">Add</button>
 </form>
+
+<h2 id="gems">Gem corruption rules</h2>
+<form method="post" action="/admin/patches/{{ patch.id }}/gem-rules" class="stack">
+  <p class="muted small">Chance of each Vaal Orb result, in %. Level is split evenly between +1 and -1.</p>
+  <label>Nothing happens<input type="number" name="nothing" min="0" step="any" value="{{ gem_rules.nothing }}" required></label>
+  <label>Level change<input type="number" name="level" min="0" step="any" value="{{ gem_rules.level }}" required></label>
+  <label>Quality change<input type="number" name="quality" min="0" step="any" value="{{ gem_rules.quality }}" required></label>
+  <label>Vaal version<input type="number" name="vaal" min="0" step="any" value="{{ gem_rules.vaal }}" required></label>
+  <p class="muted small">Chance of each Lapidary Lens result, in %.</p>
+  <label>Destroyed<input type="number" name="lens_destroy" min="0" step="any" value="{{ gem_rules.lens_destroy }}" required></label>
+  <label>Level change<input type="number" name="lens_level" min="0" step="any" value="{{ gem_rules.lens_level }}" required></label>
+  <label>Quality change<input type="number" name="lens_quality" min="0" step="any" value="{{ gem_rules.lens_quality }}" required></label>
+  <label>Vaal version<input type="number" name="lens_vaal" min="0" step="any" value="{{ gem_rules.lens_vaal }}" required></label>
+  <label>Gems whose quality only adds experience, one per line<textarea name="xp_quality_gems" rows="7">{{ gem_rules.xp_quality_gems | join('\n') }}</textarea></label>
+  <button type="submit">Save gem rules</button>
+</form>
 {% endblock %}

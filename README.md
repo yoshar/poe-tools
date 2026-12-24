@@ -12,20 +12,24 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
   game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
   foil lines); variants such as Mageblood's flask count get one row each.
+- **Gem Corruption**: the average profit of hitting a max-level gem with a Vaal Orb, and then with a Lapidary Lens
+  (Doryani's Institute), for every gem poe.ninja lists. Ranks what is worth corrupting, shows every result with its
+  chance and price for one gem, and ranks which gems gain the most from level 1 to max. The odds are game data you
+  maintain per patch in `/admin`.
 
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
-  and the Unique Weapon, Armour, Accessory, Flask and Jewel overviews. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  the Unique Weapon, Armour, Accessory, Flask and Jewel overviews, Skill Gems and Temples. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
   Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
 - **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
   follows: if you already made a patch with the new league's name (for example from the patch notes before
   launch), that patch becomes current; otherwise the previous patch is copied under the league's name and marked
   "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
-  day).
-- **Game data you maintain** (Garish Power outcomes and the T0 unique list now, scry map pools next) is grouped into **patches**. At the
+  day; gems are left out because there are thousands of lines).
+- **Game data you maintain** (Garish Power outcomes, the T0 unique list and the gem corruption odds now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 

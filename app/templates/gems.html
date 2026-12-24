@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Gem Corruption · PoE Tools{% endblock %}
+{% block content %}
+<h1>Gem Corruption</h1>
+
+{% if not league %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<form class="controls" id="costs">
+  <label for="vaal_cost">Vaal Orb (chaos)
+    <input type="number" id="vaal_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+  </label>
+  <label for="lens_cost">Doryani's Institute temple (chaos)
+    <input type="number" id="lens_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+  </label>
+</form>
+<p class="small muted" id="summary">Loading prices…</p>
+
+<section id="calculator">
+  <h2>Calculator</h2>
+  <div class="controls">
+    <label for="gem">Gem
+      <input type="search" id="gem" list="gem-names" placeholder="Type a gem name" autocomplete="off">
+    </label>
+    <datalist id="gem-names"></datalist>
+    <label for="gem_cost">Your gem cost (chaos)
+      <input type="number" id="gem_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+    </label>
+  </div>
+  <div id="calc"></div>
+</section>
+
+<section>
+  <h2>What to corrupt</h2>
+  <div class="controls">
+    <label for="search">Search <input type="search" id="search" placeholder="Gem or type…" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="show-weak"> Show gems with unreliable prices</label>
+    <label class="check"><input type="checkbox" id="show-gambles"> Show gambles (awakened exceptional gems)</label>
+  </div>
+  <div class="table-wrap">
+  <table id="market" class="sortable">
+    <thead><tr>
+      <th data-key="name">Gem</th><th data-key="kind">Type</th>
+      <th data-key="cost" class="num">Gem cost</th>
+      <th data-key="single" class="num" title="Average profit from one Vaal Orb">Vaal Orb profit</th>
+      <th data-key="smart" class="num" title="Average profit when the lens is used only where it beats selling">With lens</th>
+      <th data-key="roi" class="num" title="Vaal Orb profit divided by cost">ROI</th>
+      <th data-key="chance" class="num" title="Chance that one Vaal Orb makes a profit">Win chance</th>
+      <th data-key="tries" class="num" title="Tries to average out">Tries</th>
+      <th></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>What to level</h2>
+  <div class="controls">
+    <label for="level-search">Search <input type="search" id="level-search" placeholder="Gem…" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="level-weak"> Show gems with unreliable prices</label>
+  </div>
+  <div class="table-wrap">
+  <table id="leveling" class="sortable">
+    <thead><tr>
+      <th data-key="name">Gem</th><th data-key="max_level" class="num">Max level</th>
+      <th data-key="buy" class="num">Level 1</th><th data-key="sell" class="num">Max level price</th>
+      <th data-key="profit" class="num">Gain</th><th data-key="sell_listings" class="num">Listings</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+</section>
+
+<ul class="notes small muted">
+  <li>Types: "Vaal" gems have a Vaal version. "XP quality" gems get only experience from quality, so quality results change nothing.</li>
+  <li>A Vaal Orb has a {{ rules.nothing|round|int }}% chance to do nothing, {{ rules.level|round|int }}% to change the level by 1 (half up, half down),
+    {{ rules.quality|round|int }}% to change quality by -10 to +10 points, and {{ rules.vaal|round|int }}% to turn the gem into its Vaal version (nothing happens if it has none).
+    Gems never go more than 1 above their maximum level, or above 23% quality.</li>
+  <li>The <a href="https://www.poewiki.net/wiki/Doryani%27s_Institute" target="_blank" rel="noopener">Lapidary Lens</a> corrupts an already corrupted gem again with the same results,
+    except that it has a {{ rules.lens_destroy|round|int }}% chance to destroy the gem and never does nothing. Each temple does one gem.
+    "With lens" only uses it on results where that beats selling.</li>
+  <li>poe.ninja only prices common level and quality combinations. Anything else uses the best gem that is no better, such as a 20/0 for a 20/14.
+    A price is also never higher than a better copy of the same gem.</li>
+  <li>Gem cost is the cheaper of buying it at 20% quality, or buying it without quality and adding 20 Gemcutter's Prisms.</li>
+  <li>"Tries" is roughly how many gems you need to corrupt for a 5 in 6 chance of being ahead.</li>
+  <li>A price is unreliable with fewer than {{ thresholds.low_listings }} listings. Gems are hidden when their own price is unreliable or over a quarter of their value is.</li>
+  <li>"What to level" compares gems without quality or corruption. It doesn't account for some gems needing far more experience, such as awakened gems.</li>
+</ul>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('gems.js') }}"></script>{% endblock %}

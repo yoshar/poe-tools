@@ -69,6 +69,8 @@ class ItemPrice(Base):
     # Tooltip data from poe.ninja: {"implicit": [...], "explicit": [...], "flavour": "..."}
     details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     item_class: Mapped[int | None] = mapped_column(Integer, nullable=True)  # poe.ninja itemClass; 3 = normal unique
+    gem_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gem_quality: Mapped[int | None] = mapped_column(Integer, nullable=True)  # null means no quality
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -109,6 +111,8 @@ class Patch(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     notes: Mapped[str] = mapped_column(Text, default="")
     copied_from_id: Mapped[int | None] = mapped_column(ForeignKey("patches.id"), nullable=True)
+    # Gem corruption odds and special gems; null uses the defaults (see app/tools/gems.py DEFAULT_RULES).
+    gem_rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     garish_outcomes: Mapped[list["GarishOutcome"]] = relationship(

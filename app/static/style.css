@@ -126,3 +126,10 @@ table.sortable th.sorted[data-dir="asc"]::after { content: "▲"; opacity: 0.8; 
 table.sortable th.sorted[data-dir="desc"]::after { content: "▼"; opacity: 0.8; }
 .note-mark { color: var(--muted); cursor: help; font-size: 13px; }
 input[type="search"] { min-width: min(100%, 320px); }
+
+/* --- gem corruption --- */
+.controls label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.calc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; }
+.split h3 { margin: 20px 0 8px; font-size: 16px; }
+section { scroll-margin-top: 12px; }

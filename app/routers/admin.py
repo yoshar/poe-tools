@@ -15,6 +15,7 @@ from ..models import FetchLog, GarishOutcome, League, Patch, T0Unique
 from ..patches import copy_patch, current_patch, garish_diff, set_current, t0_diff
 from ..ninja import NinjaClient
 from ..templating import templates
+from ..tools.gems import rules_for
 
 router = APIRouter(prefix="/admin")
 
@@ -100,6 +101,7 @@ def patch_page(request: Request, patch_id: int, session: Session = Depends(get_s
             "previous": previous,
             "diff": garish_diff(patch, previous),
             "t0_diff": t0_diff(patch, previous),
+            "gem_rules": rules_for(patch),
         },
     )
 
@@ -208,3 +210,34 @@ def remove_t0(patch_id: int, unique_id: int, session: Session = Depends(get_sess
         session.delete(u)
         session.commit()
     return _back(f"/admin/patches/{patch_id}#t0")
+
+
+@router.post("/patches/{patch_id}/gem-rules", dependencies=[Depends(require_admin)])
+def save_gem_rules(
+    patch_id: int,
+    nothing: float = Form(..., ge=0),
+    level: float = Form(..., ge=0),
+    quality: float = Form(..., ge=0),
+    vaal: float = Form(..., ge=0),
+    lens_destroy: float = Form(..., ge=0),
+    lens_level: float = Form(..., ge=0),
+    lens_quality: float = Form(..., ge=0),
+    lens_vaal: float = Form(..., ge=0),
+    xp_quality_gems: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    if nothing + level + quality + vaal <= 0 or lens_destroy + lens_level + lens_quality + lens_vaal <= 0:
+        raise HTTPException(400, "The Vaal Orb and the lens each need a result with a chance above 0")
+    _get_patch(session, patch_id).gem_rules = {
+        "nothing": nothing,
+        "level": level,
+        "quality": quality,
+        "vaal": vaal,
+        "lens_destroy": lens_destroy,
+        "lens_level": lens_level,
+        "lens_quality": lens_quality,
+        "lens_vaal": lens_vaal,
+        "xp_quality_gems": [n.strip() for n in xp_quality_gems.splitlines() if n.strip()],
+    }
+    session.commit()
+    return _back(f"/admin/patches/{patch_id}#gems")
