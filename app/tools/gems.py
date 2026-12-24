@@ -49,6 +49,7 @@ DEFAULT_RULES = {
         "Empower Support",
         "Enhance Support",
         "Enlighten Support",
+        "Eclipse Support",
         "Awakened Empower Support",
         "Awakened Enhance Support",
         "Awakened Enlighten Support",
@@ -476,6 +477,8 @@ def leveling(gems: dict[str, Gem], gcp: float | None) -> list[LevelingRow]:
             continue
         if top is not None:
             sell = _capped(_price(top), [r for r in gem.rows if not r.corrupted and _level(r) >= lv and r is not top])
+        elif not gem.quality_matters and (top := gem.uncorrupted(lv, START_QUALITY)):
+            sell = _price(top)  # quality adds nothing a buyer would pay for
         elif gcp is not None and (top := gem.uncorrupted(lv, START_QUALITY)):
             # Most exceptional gems are only listed with quality, so take off what adding it costs.
             sell = _price(top)

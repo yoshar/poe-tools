@@ -82,6 +82,17 @@ def test_exceptional_gems_ignore_quality(client):
     assert g["single"]["profit"] == pytest.approx(0.125 * 900 + 0.75 * 80 + 0.125 * 20 - 101)
 
 
+def test_eclipse_quality_is_only_xp(client):
+    # poe.ninja lists it with quality, but every quality of a level is the same gem.
+    g = gem(client, "Eclipse Support")
+    assert g["kind"] == "XP quality" and not g["gamble"]
+    assert [(o["label"], o["chance"], o["chaos"]) for o in g["outcomes"]] == [
+        ("Level 4", 0.125, 78000), ("Level 3", 0.75, 6000), ("Level 2", 0.125, None)
+    ]
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-corruption").json()["leveling"]}
+    assert levels["Eclipse Support"]["sell"] == 13000
+
+
 def test_double_corruption(client):
     g = gem(client, "Empower Support", lens_cost=10)
     # Level 4 after the lens: hit it now and keep it, or hit it second.

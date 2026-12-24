@@ -149,6 +149,8 @@ SKILL_GEMS = {
         _gem("Faster Attacks Support", "21/20c", 30),
         _gem("Empower Support", "1", 30), _gem("Empower Support", "3", 100), _gem("Empower Support", "2c", 20),
         _gem("Empower Support", "3c", 80), _gem("Empower Support", "4c", 900),
+        _gem("Eclipse Support", "1", 10000), _gem("Eclipse Support", "3/20", 13000), _gem("Eclipse Support", "3/20c", 6000),
+        _gem("Eclipse Support", "3/23c", 6100, listings=11), _gem("Eclipse Support", "4/20c", 78000),
         _gem("Awakened Empower Support", "1", 9000), _gem("Awakened Empower Support", "4", 30000, listings=3),
         _gem("Awakened Empower Support", "4c", 20000, listings=2), _gem("Awakened Empower Support", "5c", 200000, listings=1),
     ]
