@@ -61,6 +61,10 @@ def gem(client, name, **params):
     return client.get("/api/tools/gem-corruption/gem", params={"name": name, **params}).json()["gem"]
 
 
+def pick(outcomes, level, quality="Any", name=None):
+    return next(o for o in outcomes if (o["level"], o["quality"]) == (level, quality) and name in (None, o["name"]))
+
+
 def test_single_corruption_profit(client):
     g = gem(client, "Grace")
     assert g["kind"] == "Vaal" and g["input_label"] == "20/20" and g["input_cost"] == 20
@@ -76,9 +80,10 @@ def test_single_corruption_profit(client):
 
 def test_exceptional_gems_ignore_quality(client):
     g = gem(client, "Empower Support")
-    assert [(o["label"], o["chance"]) for o in g["outcomes"]] == [
-        ("Level 4", 0.125), ("Level 3", 0.75), ("Level 2", 0.125)
+    assert [(o["level"], o["quality"], o["chance"]) for o in g["outcomes"]] == [
+        ("4", "Any", 0.125), ("3", "Any", 0.75), ("2", "Any", 0.125)
     ]
+    assert [o["level"] for o in g["targets"]] == ["4"]
     assert g["single"]["profit"] == pytest.approx(0.125 * 900 + 0.75 * 80 + 0.125 * 20 - 101)
 
 
@@ -86,8 +91,8 @@ def test_eclipse_quality_is_only_xp(client):
     # poe.ninja lists it with quality, but every quality of a level is the same gem.
     g = gem(client, "Eclipse Support")
     assert g["kind"] == "XP quality" and not g["gamble"]
-    assert [(o["label"], o["chance"], o["chaos"]) for o in g["outcomes"]] == [
-        ("Level 4", 0.125, 78000), ("Level 3", 0.75, 6000), ("Level 2", 0.125, None)
+    assert [(o["level"], o["chance"], o["chaos"]) for o in g["outcomes"]] == [
+        ("4", 0.125, 78000), ("3", 0.75, 6000), ("2", 0.125, None)
     ]
     levels = {r["name"]: r for r in client.get("/api/tools/gem-corruption").json()["leveling"]}
     assert levels["Eclipse Support"]["sell"] == 13000
@@ -97,12 +102,12 @@ def test_double_corruption(client):
     g = gem(client, "Empower Support", lens_cost=10)
     # Level 4 after the lens: hit it now and keep it, or hit it second.
     l4 = 0.125 * 0.625 + 0.75 * 0.125
-    assert next(o for o in g["double_outcomes"] if o["label"] == "Level 4")["chance"] == pytest.approx(l4)
-    assert g["double_outcomes"][-1]["label"] == "Destroyed" and g["double_outcomes"][-1]["chance"] == pytest.approx(0.25)
+    assert pick(g["double_outcomes"], "4")["chance"] == pytest.approx(l4)
+    assert g["double_outcomes"][-1]["name"] == "Destroyed" and g["double_outcomes"][-1]["chance"] == pytest.approx(0.25)
     assert sum(o["chance"] for o in g["double_outcomes"]) == pytest.approx(1)
     assert sum(o["chance"] * o["profit"] for o in g["double_outcomes"]) == pytest.approx(g["double"]["profit"])
-    gains = {o["label"]: o["lens_gain"] for o in g["outcomes"]}
-    assert gains["Level 3"] == pytest.approx(0.125 * 900 + 0.5 * 80 + 0.125 * 20 - 10 - 80)
+    gains = {o["level"]: o["lens_gain"] for o in g["outcomes"]}
+    assert gains["3"] == pytest.approx(0.125 * 900 + 0.5 * 80 + 0.125 * 20 - 10 - 80)
     # Using the lens only where it pays is never worse than either fixed plan.
     assert g["smart"]["profit"] == pytest.approx(
         g["single"]["profit"] + sum(o["chance"] * max(o["lens_gain"], 0) for o in g["outcomes"])
@@ -119,16 +124,16 @@ def test_vaal_versions_and_supports(client):
     gems = {g["name"]: g for g in client.get("/api/tools/gem-corruption").json()["gems"]}
     assert gems["Arc of Surging"]["kind"] == gems["Purity of Fire"]["kind"] == "Vaal"
     assert gems["Sacrifice Support"]["kind"] == "Other"  # Vaal Sacrifice is a different support
-    assert gems["Vaal Sacrifice Support"]["max_level"] == 3
+    assert gems["Vaal Sacrifice Support"]["start_levels"] == [3, 1]
     assert not any(n.startswith("Vaal ") and not n.endswith("Support") for n in gems)
     # No line for a Vaal 20/20 of this one, so it's priced as the plain gem.
-    vaal = next(o for o in gem(client, "Arc of Surging")["outcomes"] if o["label"] == "Vaal, level 20, 20% quality")
+    vaal = pick(gem(client, "Arc of Surging")["outcomes"], "20", "20%", "Vaal Arc of Surging")
     assert vaal["chaos"] == 35 and vaal["warnings"]
 
 
 def test_better_copies_cap_prices(client):
     g = gem(client, "Arc")
-    assert next(o for o in g["outcomes"] if o["label"] == "Level 20, 20% quality")["chaos"] == 30  # not 50
+    assert pick(g["outcomes"], "20", "20%", "Arc")["chaos"] == 30  # not 50
     levels = {r["name"]: r for r in client.get("/api/tools/gem-corruption").json()["leveling"]}
     assert levels["Arc"]["sell"] == 30  # a 20/0 listed at 90 next to a 20/20 at 30
     assert levels["Vaal Sacrifice Support"]["sell"] == 90  # 3/20 less 20 Gemcutter's Prisms
@@ -139,13 +144,30 @@ def test_corrupted_gems_never_beat_making_a_clean_one(client):
     g = gem(client, "Faster Attacks Support")
     assert g["input_cost"] == 12
     # Arc costs 30c clean, and your own cheaper gem doesn't lower what a corrupted one sells for.
-    assert next(o for o in gem(client, "Arc", gem_cost=1)["outcomes"] if o["label"] == "Level 20, 20% quality")["chaos"] == 30
+    assert pick(gem(client, "Arc", gem_cost=1)["outcomes"], "20", "20%", "Arc")["chaos"] == 30
 
 
 def test_lens_profit_is_flagged_on_its_own(client):
     g = gem(client, "Grace")
     assert not g["unreliable"] and g["lens_unreliable"]  # the 21/23 has only 2 listings
     assert g["lens_weak_share"] > 0.25
+
+
+def test_targets_name_the_result_level_and_quality(client):
+    targets = [(o["name"], o["level"], o["quality"]) for o in gem(client, "Grace")["targets"]]
+    assert targets == [("Grace", "21", "20%"), ("Vaal Grace", "20", "20%"), ("Grace", "20", "23%")]
+    # The 21/0 sells like the 21/20, so only the level matters.
+    assert [(o["level"], o["quality"]) for o in gem(client, "Haste")["targets"]] == [("21", "Any")]
+
+
+def test_quality_only_gems_start_at_level_1(client):
+    g = gem(client, "Convocation")
+    assert g["start_level"] == 1 and g["start_levels"] == [20, 1] and g["input_label"] == "1/20"
+    assert [(o["level"], o["quality"]) for o in g["targets"]] == [("Any", "23%")]
+    assert g["single"]["profit"] == pytest.approx(0.25 * 8 / 21 * 440 - 6)
+    high = gem(client, "Convocation", start=20)
+    assert high["start_level"] == 20 and high["input_cost"] == 50
+    assert [(o["level"], o["quality"]) for o in high["targets"]] == [("Any", "23%")]
 
 
 def test_your_own_costs(client):

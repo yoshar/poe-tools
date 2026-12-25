@@ -153,6 +153,7 @@ def api_gems(costs: dict = Depends(_gem_costs), session: Session = Depends(get_s
 def api_gem(
     name: str,
     gem_cost: str | None = Query(None, description="What the uncorrupted gem costs you (chaos)"),
+    start: int | None = Query(None, description="Level to corrupt it at; the more profitable one by default"),
     costs: dict = Depends(_gem_costs),
     session: Session = Depends(get_session),
 ):
@@ -160,7 +161,7 @@ def api_gem(
     league = current_league(session)
     if league is None:
         raise HTTPException(503, "No league data yet")
-    data = gems.gem_for_league(session, league, name, gem_cost=_parse_price(gem_cost, "gem_cost"), **costs)
+    data = gems.gem_for_league(session, league, name, gem_cost=_parse_price(gem_cost, "gem_cost"), start=start, **costs)
     if data is None:
         raise HTTPException(404, "No such gem")
     return data

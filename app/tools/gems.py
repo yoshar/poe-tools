@@ -13,6 +13,8 @@ Everything except `*_for_league` is pure: prices in, numbers out.
 """
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import cache, cached_property
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,6 +34,8 @@ VAAL_NAMES = {
     "Purity of Ice": "Vaal Impurity of Ice",
     "Purity of Lightning": "Vaal Impurity of Lightning",
 }
+SAME_PRICE = 0.75  # a worse copy selling for at least this share of a better one means buyers don't care
+MIN_TARGET_SHARE = 0.05  # don't call a result a target when it brings in less of the winnings than this
 UNRELIABLE_SHARE = 0.25  # flag a gem when more than this share of its value rests on weak prices
 
 DEFAULT_RULES = {
@@ -64,8 +68,7 @@ def rules_for(patch: Patch | None) -> dict:
 # ------------------------------------------------------------------ corruption
 
 
-@dataclass(frozen=True)
-class State:
+class State(NamedTuple):  # a plain tuple hashes much faster, and these are looked up a million times
     level: int
     quality: int
     vaal: bool = False
@@ -159,14 +162,18 @@ def price_corrupted(rows: list[ItemPrice], level: int, quality: int, quality_mat
 # ------------------------------------------------------------------- one gem
 
 
-@dataclass
+@dataclass(eq=False)  # hashed by identity, for the caches
 class Gem:
     name: str
     rows: list[ItemPrice]
     vaal_rows: list[ItemPrice]
+    vaal_name: str | None
     max_level: int
     quality_matters: bool
-    has_vaal: bool = False
+
+    @property
+    def has_vaal(self) -> bool:
+        return self.vaal_name is not None
 
     @property
     def gamble(self) -> bool:
@@ -183,6 +190,24 @@ class Gem:
         return next(
             (r for r in self.rows if not r.corrupted and _level(r) == level and _quality(r) == quality), None
         )
+
+    def _same_price(self, worse: State, better: State) -> bool:
+        a, b = self.price(worse), self.price(better)
+        if a.chaos is None or not a.exact or a.warnings:
+            return False
+        if b.chaos is None or not b.exact:
+            return True  # only the worse copy is traded
+        return not b.warnings and a.chaos >= SAME_PRICE * b.chaos
+
+    @cached_property
+    def any_level_at_cap(self) -> bool:
+        """Buyers want the 23% quality whatever the level: a level 1 copy sells like a max-level one."""
+        return self.quality_matters and self._same_price(State(1, QUALITY_CAP), State(self.max_level, QUALITY_CAP))
+
+    @cache
+    def any_quality_at(self, level: int, vaal: bool) -> bool:
+        """Buyers want the level whatever the quality: a copy without quality sells like a 20% one."""
+        return not self.quality_matters or self._same_price(State(level, 0, vaal), State(level, START_QUALITY, vaal))
 
     def price(self, s: State) -> Price:
         """What a corrupted copy sells for."""
@@ -234,7 +259,7 @@ def group_gems(rows: list[ItemPrice], rules: dict) -> dict[str, Gem]:
         if is_vaal_gem(name):  # already corrupted, so never an input
             continue
         vaal = vaal_name(name, known)
-        gems[name] = Gem(name, lines, by_name.get(vaal, []), natural_max_level(lines), name not in xp, vaal is not None)
+        gems[name] = Gem(name, lines, by_name.get(vaal, []), vaal, natural_max_level(lines), name not in xp)
     return gems
 
 
@@ -243,11 +268,11 @@ class Costs:
     vaal_orb: float
     lens: float
     gcp: float | None = None  # Gemcutter's Prism, for gems only sold without quality
+    rolls: dict = field(default_factory=dict)  # corruption results already worked out; most gems share them
 
 
-def input_price(gem: Gem, costs: Costs) -> tuple[Price, int, str]:
-    """The cheapest way to an uncorrupted max-level gem with 20% quality: its price, quality, and how."""
-    lv = gem.max_level
+def input_price(gem: Gem, costs: Costs, lv: int) -> tuple[Price, int, str]:
+    """The cheapest way to an uncorrupted gem of this level with 20% quality: its price, quality, and how."""
     options = []  # (is weak, chaos, listings, quality, label)
 
     def add(r: ItemPrice, quality: int, label: str, extra: float = 0.0):
@@ -283,7 +308,9 @@ class Strategy:
 
 @dataclass
 class Outcome:
-    label: str
+    name: str  # the Vaal version's name when it turned into one
+    level: str  # "21", or "Any" when buyers don't care
+    quality: str  # "23%", "Under 20%", or "Any"
     chance: float
     chaos: float | None
     profit: float
@@ -298,7 +325,8 @@ class GemEvaluation:
     name: str
     kind: str
     gamble: bool
-    max_level: int
+    start_level: int
+    start_levels: list[int]  # levels worth starting from: max, and 1 when quality is what might sell
     input_label: str
     input_cost: float
     input_listings: int | None
@@ -311,6 +339,7 @@ class GemEvaluation:
     lens_unreliable: bool
     warnings: list[str]
     item: dict
+    targets: list[Outcome] = field(default_factory=list)  # results worth more than they cost, best first
     outcomes: list[Outcome] = field(default_factory=list)
     double_outcomes: list[Outcome] = field(default_factory=list)
 
@@ -331,21 +360,27 @@ def _strategy(paths: list[tuple[float, float, float]]) -> Strategy:
     )
 
 
-def _label(gem: Gem, s: State) -> str:
-    """Results a buyer would treat alike share a label, so their chances are added up."""
+def _describe(gem: Gem, s: State) -> tuple[str, str, str]:
+    """Name, level and quality as a buyer sees them. Results that share all three have their chances added up."""
+    # poe.ninja's "Vaal Arc (Arc of Surging)" is what players call Vaal Arc of Surging.
+    name = (VAAL_NAMES.get(gem.name) or f"Vaal {gem.name}") if s.vaal else gem.name
     if not gem.quality_matters:
-        return f"Level {s.level}"
+        return name, str(s.level), "Any"
+    if s.quality == QUALITY_CAP:
+        any_level = not s.vaal and s.level <= gem.max_level and gem.any_level_at_cap
+        return name, "Any" if any_level else str(s.level), f"{QUALITY_CAP}%"
+    if gem.any_quality_at(s.level, s.vaal):
+        return name, str(s.level), "Any"
     q = s.quality
-    quality = f"{q}%" if q in (START_QUALITY, QUALITY_CAP) else "21-22%" if q > START_QUALITY else "under 20%"
-    return f"{'Vaal, level' if s.vaal else 'Level'} {s.level}, {quality} quality"
+    return name, str(s.level), "20%" if q == START_QUALITY else "21-22%" if q > START_QUALITY else "Under 20%"
 
 
 def _outcomes(gem: Gem, chances: dict[State, float], price, cost: float, lens_gain=None) -> list[Outcome]:
-    groups: dict[str, list[tuple[State, float]]] = defaultdict(list)
+    groups: dict[tuple[str, str, str], list[tuple[State, float]]] = defaultdict(list)
     for s, p in chances.items():
-        groups[_label(gem, s)].append((s, p))
+        groups[_describe(gem, s)].append((s, p))
     out = []
-    for label, members in groups.items():
+    for (name, level, quality), members in groups.items():
         chance = sum(p for _, p in members)
         prices = [price(s) for s, _ in members]
         value = sum(p * (pr.chaos or 0) for (_, p), pr in zip(members, prices)) / chance
@@ -355,7 +390,9 @@ def _outcomes(gem: Gem, chances: dict[State, float], price, cost: float, lens_ga
         listings = [pr.listings for pr in prices if pr.listings is not None]
         out.append(
             Outcome(
-                label=label,
+                name=name,
+                level=level,
+                quality=quality,
                 chance=chance,
                 chaos=value if any(pr.chaos is not None for pr in prices) else None,
                 profit=value - cost,
@@ -368,13 +405,28 @@ def _outcomes(gem: Gem, chances: dict[State, float], price, cost: float, lens_ga
     return out
 
 
-def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None, detail: bool = False):
-    """Average profit of corrupting this gem once and twice, or None when the gem itself has no price."""
-    start_price, quality, input_label = input_price(gem, costs)
+def start_levels(gem: Gem) -> list[int]:
+    return sorted({gem.max_level, 1}, reverse=True) if gem.quality_matters else [gem.max_level]
+
+
+def evaluate(
+    gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None, detail: bool = False, start: int | None = None
+):
+    """Average profit of corrupting this gem once and twice, or None when the gem itself has no price.
+
+    Starts from whichever level makes more with one Vaal Orb, unless `start` picks one: when only quality sells,
+    a level 1 gem gets the same 23% for a fraction of the price.
+    """
+    levels = start_levels(gem)
+    if start is None:
+        evs = [ev for lv in levels if (ev := evaluate(gem, costs, rules, gem_cost, detail, lv)) is not None]
+        # Reliable prices first, then profit.
+        return max(evs, key=lambda e: (not e.unreliable, e.single.profit), default=None)
+    start_price, quality, input_label = input_price(gem, costs, start)
     market_cost = start_price
     if gem_cost is not None:
         start_price, input_label = Price(gem_cost), input_label + " (your price)"
-    if start_price.chaos is None or gem.max_level < 2:
+    if start_price.chaos is None:
         return None
     base = start_price.chaos + costs.vaal_orb
 
@@ -383,7 +435,7 @@ def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None,
     def price(s: State) -> Price:
         if s not in prices:
             p = gem.price(s)
-            plain = not s.vaal and s.level <= gem.max_level and s.quality <= max(quality, START_QUALITY)
+            plain = not s.vaal and s.level <= start and s.quality <= max(quality, START_QUALITY)
             if plain and market_cost.chaos is not None and not market_cost.warnings and (p.chaos or 0) > market_cost.chaos:
                 # Nobody pays more for this than for a clean gem that's at least as good.
                 p = Price(market_cost.chaos, market_cost.listings, exact=False)
@@ -394,26 +446,28 @@ def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None,
         return price(s).chaos or 0.0 if s else 0.0
 
     def roll(s: State, lens: bool = False) -> dict[State | None, float]:
-        return corrupt(s, gem.max_level, gem.has_vaal, gem.quality_matters, rules, lens)
+        key = (s, gem.max_level, gem.has_vaal, gem.quality_matters, lens)
+        if key not in costs.rolls:
+            costs.rolls[key] = corrupt(s, gem.max_level, gem.has_vaal, gem.quality_matters, rules, lens)
+        return costs.rolls[key]
 
-    first = roll(State(gem.max_level, quality))
+    first = roll(State(start, quality))
     second = {s: roll(s, lens=True) for s in first}
 
-    def lens_gain(s: State) -> float:
-        return sum(p * value(t) for t, p in second[s].items()) - costs.lens - value(s)
+    lens_gains = {s: sum(p * value(t) for t, p in second[s].items()) - costs.lens - value(s) for s in first}
 
     def lens_paths(s: State, chance: float) -> list[tuple[float, float, float]]:
         return [(chance * p, base + costs.lens, value(t)) for t, p in second[s].items()]
 
     single = [(p, base, value(s)) for s, p in first.items()]
     double = [x for s, p in first.items() for x in lens_paths(s, p)]
-    smart = [x for s, p in first.items() for x in (lens_paths(s, p) if lens_gain(s) > 0 else [(p, base, value(s))])]
+    smart = [x for s, p in first.items() for x in (lens_paths(s, p) if lens_gains[s] > 0 else [(p, base, value(s))])]
 
     revenue = sum(r * p for p, _, r in single)
     weak = {s: value(s) if price(s).warnings else 0.0 for s in first}
     weak_share = sum(p * weak[s] for s, p in first.items()) / revenue if revenue else 1.0
     lens_weak = sum(
-        p * (sum(q * value(t) for t, q in second[s].items() if t and price(t).warnings) if lens_gain(s) > 0 else weak[s])
+        p * (sum(q * value(t) for t, q in second[s].items() if t and price(t).warnings) if lens_gains[s] > 0 else weak[s])
         for s, p in first.items()
     )
     smart_revenue = sum(p * r for p, _, r in smart)
@@ -423,7 +477,8 @@ def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None,
         name=gem.name,
         kind=gem.kind,
         gamble=gem.gamble,
-        max_level=gem.max_level,
+        start_level=start,
+        start_levels=levels,
         input_label=input_label,
         input_cost=start_price.chaos,
         input_listings=start_price.listings,
@@ -437,8 +492,12 @@ def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None,
         warnings=start_price.warnings,
         item=item_view(gem.name, "", row),
     )
+    outcomes = _outcomes(gem, first, price, base, lens_gains.get)
+    wins = sorted((o for o in outcomes if o.profit > 0), key=lambda o: -o.chance * o.profit)
+    total = sum(o.chance * o.profit for o in wins)
+    ev.targets = [o for o in wins if o.chance * o.profit >= MIN_TARGET_SHARE * total]
     if detail:
-        ev.outcomes = _outcomes(gem, first, price, base, lens_gain)
+        ev.outcomes = outcomes
         after: dict[State | None, float] = defaultdict(float)
         for s, p in first.items():
             for t, q in second[s].items():
@@ -446,7 +505,7 @@ def evaluate(gem: Gem, costs: Costs, rules: dict, gem_cost: float | None = None,
         destroyed = after.pop(None, 0.0)
         ev.double_outcomes = _outcomes(gem, after, price, base + costs.lens)
         if destroyed:
-            ev.double_outcomes.append(Outcome("Destroyed", destroyed, 0.0, -(base + costs.lens), None, []))
+            ev.double_outcomes.append(Outcome("Destroyed", "–", "–", destroyed, 0.0, -(base + costs.lens), None, []))
     return ev
 
 
@@ -555,11 +614,13 @@ def market_for_league(session: Session, league: League, vaal_cost=None, lens_cos
 
 
 def gem_for_league(
-    session: Session, league: League, name: str, gem_cost=None, vaal_cost=None, lens_cost=None
+    session: Session, league: League, name: str, gem_cost=None, vaal_cost=None, lens_cost=None, start=None
 ) -> dict | None:
     rules, gems, currency = _load(session, league)
     gem = gems.get(name)
     if gem is None:
         return None
+    if start not in start_levels(gem):
+        start = None
     costs = _costs(currency, vaal_cost, lens_cost)
-    return {**_context(league, costs, currency), "gem": evaluate(gem, costs, rules, gem_cost, detail=True)}
+    return {**_context(league, costs, currency), "gem": evaluate(gem, costs, rules, gem_cost, detail=True, start=start)}

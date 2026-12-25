@@ -27,6 +27,28 @@
     return Math.round(mins / 60) + " h ago";
   }
 
+  // "Vaal Arc 20/20", "Level 21, any quality" or "23% quality, any level": what a buyer cares about.
+  function targetText(o, gemName) {
+    const vaal = o.name === gemName ? "" : o.name + " ";
+    if (o.level === "Any") return `${vaal}${o.quality} quality, any level`;
+    if (o.quality === "Any") return `${vaal}${vaal ? "level" : "Level"} ${o.level}, any quality`;
+    return `${vaal}${o.level}/${o.quality.replace("%", "")}`;
+  }
+  const target = (o, gemName) =>
+    `<div class="target"><b>${esc(targetText(o, gemName))}</b> <span class="muted small">${price(o.chaos)} · ${pct(o.chance)}</span></div>`;
+  const targets = (g, n = 3) =>
+    g.targets.length ? g.targets.slice(0, n).map((o) => target(o, g.name)).join("") : `<span class="muted">Nothing profits</span>`;
+
+  const doublePays = (g) => g.smart.profit > g.single.profit + 0.005;
+  function doubleCells(g) {
+    if (!doublePays(g)) {
+      const why = `title="Selling after the Vaal Orb is always better"`;
+      return `<td class="num group-start muted" ${why}>–</td><td class="num muted" ${why}>–</td>`;
+    }
+    const warnings = g.lens_unreliable ? [`${pct(g.lens_weak_share)} of this rests on unreliable prices`] : [];
+    return `<td class="num group-start">${signed(g.smart.profit)}${Items.warnBadge(warnings)}</td><td class="num">${pct(g.smart.roi)}</td>`;
+  }
+
   // --- sortable, searchable tables ---
   function gemTable(id, { sortKey, columns, values, row, visible, searchEl }) {
     const table = $(id), tbody = table.querySelector("tbody");
@@ -34,7 +56,7 @@
     function render() {
       const terms = searchEl.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const shown = rows.filter((r) => {
-        const hay = `${r.name} ${r.kind || ""}`.toLowerCase();
+        const hay = `${r.name} ${r.kind || ""} ${(r.targets || []).map(targetText).join(" ")}`.toLowerCase();
         return visible(r) && terms.every((t) => hay.includes(t));
       });
       shown.sort((a, b) => {
@@ -62,7 +84,7 @@
         if (th.dataset.key === key) dir = -dir;
         else {
           key = th.dataset.key;
-          dir = key === "name" || key === "kind" ? 1 : -1;
+          dir = key === "name" || key === "target" ? 1 : -1;
         }
         render();
       };
@@ -81,26 +103,27 @@
 
   const marketTable = gemTable("market", {
     sortKey: "single",
-    columns: 9,
+    columns: 10,
     searchEl: $("search"),
     visible: (g) => (g.gamble ? $("show-gambles").checked : $("show-weak").checked || !g.unreliable),
     values: (g) => ({
-      name: g.name.toLowerCase(), kind: g.kind, cost: g.input_cost, single: g.single.profit,
-      smart: g.lens_unreliable && !$("show-weak").checked ? null : g.smart.profit, // unreliable ones sort last
+      name: g.name.toLowerCase(), target: g.targets.length ? targetText(g.targets[0], g.name) : null, cost: g.input_cost, single: g.single.profit,
+      smart: !doublePays(g) || (g.lens_unreliable && !$("show-weak").checked) ? null : g.smart.profit, // unreliable ones sort last
+      smartRoi: !doublePays(g) || (g.lens_unreliable && !$("show-weak").checked) ? null : g.smart.roi,
       roi: g.single.roi, chance: g.single.chance_of_profit, tries: g.single.tries_to_average_out,
     }),
     row: (g) => {
       const warnings = g.warnings.slice();
       if (g.weak_share > 0.25) warnings.push(`${pct(g.weak_share)} of its value rests on unreliable prices`);
       return `<tr class="${g.unreliable ? "weak-row" : ""}">
-        <td>${Items.link(g.item, { warnings })}</td>
-        <td>${esc(g.kind)}${g.gamble ? ` <span class="tag">gamble</span>` : ""}</td>
-        <td class="num" title="${esc(g.input_label)}">${price(g.input_cost)}</td>
-        <td class="num"><b>${signed(g.single.profit)}</b></td>
-        <td class="num">${signed(g.smart.profit)}${Items.warnBadge(g.lens_unreliable ? [`${pct(g.lens_weak_share)} of this rests on unreliable prices`] : [])}</td>
+        <td>${Items.link(g.item, { warnings })}${g.gamble ? ` <span class="tag">gamble</span>` : ""}</td>
+        <td title="${esc(g.input_label)}">${startText(g)}<div class="muted small">${price(g.input_cost)}c</div></td>
+        <td>${targets(g)}</td>
+        <td class="num group-start"><b>${signed(g.single.profit)}</b></td>
         <td class="num">${pct(g.single.roi)}</td>
         <td class="num">${pct(g.single.chance_of_profit)}</td>
         <td class="num">${g.single.tries_to_average_out == null ? "–" : price(g.single.tries_to_average_out, 0)}</td>
+        ${doubleCells(g)}
         <td><button type="button" class="link" data-gem="${esc(g.name)}">Details</button></td></tr>`;
     },
   });
@@ -118,6 +141,11 @@
         <td class="num">${g.sell_listings == null ? "–" : g.sell_listings}</td></tr>`,
   });
 
+  // Function declaration, so the table above can use it.
+  function startText(g) {
+    return g.kind === "XP quality" ? `Level ${g.start_level}` : `${g.start_level}/20`;
+  }
+
   // --- calculator ---
   function strategyRow(name, s, note) {
     return `<tr><td><b>${name}</b><div class="small muted">${note}</div></td>
@@ -128,12 +156,12 @@
   }
 
   function outcomeTable(outcomes, lens) {
-    return `<div class="table-wrap"><table><thead><tr><th>Result</th><th class="num">Chance</th><th class="num">Sells for</th>
+    return `<div class="table-wrap"><table><thead><tr><th>Result</th><th class="num">Level</th><th class="num">Quality</th><th class="num">Chance</th><th class="num">Sells for</th>
       <th class="num">Profit</th>${lens ? "<th>Then</th>" : ""}</tr></thead><tbody>${outcomes
         .map(
-          (o) => `<tr class="${o.warnings.length ? "weak-row" : ""}"><td>${esc(o.label)}${Items.warnBadge(o.warnings)}</td>
+          (o) => `<tr class="${o.warnings.length ? "weak-row" : ""}"><td>${esc(o.name)}${Items.warnBadge(o.warnings)}</td><td class="num">${esc(o.level)}</td><td class="num">${esc(o.quality)}</td>
         <td class="num">${pct(o.chance)}</td><td class="num">${price(o.chaos)}</td><td class="num">${signed(o.profit)}</td>${
-          lens ? `<td>${o.lens_gain > 0 ? `Use the lens (${signed(o.lens_gain)})` : "Sell"}</td>` : ""
+          lens ? `<td>${o.lens_gain > 0 ? `Double corrupt (${signed(o.lens_gain)})` : "Sell"}</td>` : ""
         }</tr>`
         )
         .join("")}</tbody></table></div>`;
@@ -142,30 +170,37 @@
   function renderCalc() {
     if (!current) return;
     const g = current.gem;
+    const levels = g ? g.start_levels : [];
+    const picked = $("start").value;
+    $("start").innerHTML =
+      `<option value="">Best level${g && !picked ? ` (${g.start_level})` : ""}</option>` +
+      levels.map((lv) => `<option value="${lv}">Level ${lv}</option>`).join("");
+    $("start").value = levels.includes(Number(picked)) ? picked : "";
     if (!g) {
-      $("calc").innerHTML = `<p class="warn">⚠ poe.ninja has no price for this gem at max level. Type your gem cost above.</p>`;
+      $("calc").innerHTML = `<p class="warn">⚠ poe.ninja has no price for this gem at that level. Type your gem cost above.</p>`;
       return;
     }
     const good = g.single.profit > 0;
     const warns = g.warnings.map((w) => `Gem cost: ${w}.`);
     if (g.gamble) warns.push("Too rare to corrupt at scale, so treat this as a gamble rather than an average.");
     if (g.weak_share > 0.25) warns.push(`${pct(g.weak_share)} of the value rests on unreliable prices.`);
-    if (g.lens_unreliable && !g.unreliable) warns.push(`With the lens, ${pct(g.lens_weak_share)} of the value rests on unreliable prices.`);
-    if (!current.lens_used) warns.push("poe.ninja has no Doryani's Institute price, so the lens counts as free.");
+    if (g.lens_unreliable && !g.unreliable) warns.push(`When double corrupting, ${pct(g.lens_weak_share)} of the value rests on unreliable prices.`);
+    if (!current.lens_used) warns.push("poe.ninja has no Doryani's Institute price, so double corrupting counts as free.");
     if (!current.vaal_orb_used) warns.push("poe.ninja has no Vaal Orb price, so it counts as free.");
     $("calc").innerHTML = `
       <div class="calc-head">${Items.link(g.item)}<span class="muted small">${esc(g.input_label)} for ${price(g.input_cost)}c</span></div>
       <div class="verdict ${good ? "good" : "bad"}">${good ? "Makes" : "Loses"} ${price(Math.abs(g.single.profit))}c on average with a Vaal Orb</div>
+      <div class="looking"><span class="muted small">Looking for</span>${targets(g, 5)}</div>
       ${warns.map((w) => `<p class="warn">⚠ ${esc(w)}</p>`).join("")}
       <div class="table-wrap"><table><thead><tr><th>Plan</th><th class="num">Cost</th><th class="num">Average value</th>
         <th class="num">Average profit</th><th class="num">ROI</th><th class="num">Chance of profit</th><th class="num">Tries to average out</th></tr></thead><tbody>
         ${strategyRow("Vaal Orb, then sell", g.single, "Corrupt once")}
-        ${strategyRow("Vaal Orb, then always lens", g.double, "Corrupt every gem twice")}
-        ${strategyRow("Vaal Orb, lens when it pays", g.smart, "Corrupt again only where it beats selling")}
+        ${strategyRow("Always double corrupt", g.double, "Vaal Orb, then the lens on every gem")}
+        ${strategyRow("Double corrupt when it pays", g.smart, "Vaal Orb, then the lens only where it beats selling")}
       </tbody></table></div>
       <div class="split">
         <div><h3>After a Vaal Orb</h3>${outcomeTable(g.outcomes, true)}</div>
-        <div><h3>After the lens too</h3>${outcomeTable(g.double_outcomes, false)}</div>
+        <div><h3>After double corrupting</h3>${outcomeTable(g.double_outcomes, false)}</div>
       </div>`;
   }
 
@@ -203,6 +238,7 @@
     const p = costParams();
     p.set("name", name);
     if ($("gem_cost").value.trim() !== "") p.set("gem_cost", $("gem_cost").value.trim());
+    if ($("start").value) p.set("start", $("start").value);
     const mine = ++gemSeq;
     const r = await fetch("/api/tools/gem-corruption/gem?" + p);
     if (!r.ok || mine !== gemSeq) return; // still typing a name, or a newer request is on its way
@@ -227,7 +263,9 @@
   }
   if (query.get("gem")) $("gem").value = query.get("gem");
   $("costs").addEventListener("submit", (e) => e.preventDefault());
+  $("start").addEventListener("change", loadGem);
   $("gem").addEventListener("input", () => {
+    $("start").value = "";
     $("gem_cost").value = ""; // the old gem's price doesn't fit the new one
     soonGem();
   });
@@ -238,6 +276,7 @@
     const b = e.target.closest("[data-gem]");
     if (!b) return;
     $("gem").value = b.dataset.gem;
+    $("start").value = "";
     $("gem_cost").value = "";
     loadGem();
     $("calculator").scrollIntoView({ behavior: "smooth" });

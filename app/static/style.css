@@ -132,4 +132,12 @@ input[type="search"] { min-width: min(100%, 320px); }
 .calc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
 .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; }
 .split h3 { margin: 20px 0 8px; font-size: 16px; }
+#market { font-size: 14px; }
+#market .num { white-space: nowrap; }
+#market .groups th { text-align: center; border-bottom: none; padding-bottom: 0; color: var(--text); }
+#market .groups th:nth-child(n + 2):nth-child(-n + 3), #market .group-start { border-left: 1px solid var(--border); }
+.target { line-height: 1.35; }
+.target + .target { margin-top: 3px; }
+.target b { font-weight: 600; }
+.looking { margin: 0 0 12px; }
 section { scroll-margin-top: 12px; }
