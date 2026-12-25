@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from .auth import NeedsLogin, is_admin
+from .auth import NeedsLogin
 from .config import settings
 from .db import SessionLocal
 from .routers import admin, admin_scry, public
@@ -41,8 +41,6 @@ app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")
 app.include_router(public.router)
 app.include_router(admin.router)
 app.include_router(admin_scry.router)
-
-templates.env.globals["is_admin"] = is_admin
 
 
 def nav_league():
