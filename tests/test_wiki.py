@@ -161,6 +161,7 @@ def test_first_sync_adds_what_the_seed_lacks_and_keeps_edits(session, full_wiki)
         "Kingsmarch pools: no changes",
         "Kingsmarch numbers: match the wiki",
         "Gem corruption odds: match the wiki",
+        "Kingsmarch weights: none missing",
     ]
     assert len(patch.garish_outcomes) == 13 and len(patch.t0_uniques) == 19
     assert next(u for u in patch.t0_uniques if u.name == "Varunastra").note  # notes are ours, not the wiki's

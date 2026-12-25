@@ -26,6 +26,14 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   experience. Marks weak markets (few observations behind the price) apart from gems that are just rare, and can show
   only gems that vendors sell.
 
+## Documents
+
+- [League start checklist](docs/league-start.md): what to run through when a new league starts.
+- [Data sources](docs/data-sources.md): every source, what it feeds, and which data is weak.
+
+Whether each refresh happened is on the site's **/refreshes** page. When one fails, is late, or finds something for you
+to check, a warning shows in the header of every page.
+
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
@@ -47,7 +55,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **PoE Wiki data** comes through its [data query API](https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API)
   (`app/wiki.py`). Once a week, the current patch's Garish Power jewels, T0 uniques and Kingsmarch pools are updated with
   whatever changed on the wiki. Anything you edited, added or removed in `/admin` stays as you left it. The Kingsmarch
-  shipment values and the gem corruption odds are compared with the wiki, and differences are listed in `/admin`, where
+  shipment values and the gem corruption odds are compared with the wiki, and differences are listed on `/refreshes` and in `/admin`, where
   you can also start an update by hand. The wiki's firewall refuses some data centers, so a hosted copy may not get through.
 - **Gem data** poe.ninja doesn't have (experience, max levels, tooltips, which gems vendors sell) is in
   `app/data/gems.json`. It comes from the game files, by way of RePoE and exile-leveling. Run
@@ -61,6 +69,8 @@ Show items with the shared component so every page gets the same icon, wiki link
 - **Browser:** `Items.link(item, { warnings })` from `static/items.js`, or in a template
   `{% from "_items.html" import item_link %}{{ item_link(item, warnings) }}`.
 - **Search with suggestions:** `Picker.create(input, { onPick })` from `static/picker.js`, as on Gem Corruption.
+- **Automatic refreshes:** write a `FetchLog` entry per run and add the source to `REFRESHES` in `app/refreshes.py`, so
+  `/refreshes` and the header warning cover it. Add it to `docs/data-sources.md` too.
 - `base.html` loads `items.js` on every page, so any element with a `data-item` attribute gets the tooltip
   automatically; there's no per-page setup.
 

@@ -8,6 +8,7 @@ from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
 from ..patches import current_patch
+from ..refreshes import checks_in, statuses
 from ..templating import templates
 from ..tools import garish, gems, kingsmarch, t0
 
@@ -67,6 +68,17 @@ def _rate_json(league: League | None) -> dict:
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {"tools": TOOLS})
+
+
+@router.get("/refreshes", response_class=HTMLResponse)
+def refreshes_page(request: Request, session: Session = Depends(get_session)):
+    """Whether each outside source was refreshed when it should have been."""
+    return templates.TemplateResponse(
+        request,
+        "refreshes.html",
+        {"statuses": statuses(session), "checks_in": checks_in, "patch": current_patch(session),
+         "scheduler_on": settings.run_scheduler},
+    )
 
 
 @router.get("/healthz")

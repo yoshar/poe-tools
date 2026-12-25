@@ -206,8 +206,8 @@ def run_fetch(session: Session, client: NinjaClient) -> FetchLog:
     entry.ok = ok
     entry.message = "\n".join(notes)
     session.commit()
-    # Keep the log short.
-    old = select(FetchLog.id).where(FetchLog.source == entry.source).order_by(FetchLog.id.desc()).offset(200)
+    # Keep about three weeks of runs.
+    old = select(FetchLog.id).where(FetchLog.source == entry.source).order_by(FetchLog.id.desc()).offset(1000)
     session.execute(delete(FetchLog).where(FetchLog.id.in_(old.scalar_subquery())))
     session.commit()
     return entry

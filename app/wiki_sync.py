@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session
 
 from . import seed, wiki
 from .config import settings
+from .ingest import current_league
 from .models import FetchLog, GarishOutcome, KingsmarchReward, Patch, T0Unique, utcnow
 from .patches import current_patch
+from .refreshes import CHECK
 from .tools.gems import rules_for
 
 log = logging.getLogger(__name__)
@@ -91,16 +93,21 @@ def _sync_list(patch: Patch, spec: WikiList, client: wiki.WikiClient) -> list[st
     return done
 
 
+def _missing_weights(patch: Patch) -> list[str]:
+    return sorted({f"{r.name} has no drop weight on the wiki, so it's left out. Set one by hand"
+                   for r in patch.kingsmarch_rewards if r.note == wiki.NO_WEIGHT_NOTE and not r.weight})
+
+
 def run_sync(session: Session, client: wiki.WikiClient) -> FetchLog:
     started = utcnow()
     notes, ok = [], True
 
-    def attempt(label: str, work: Callable[[], list[str]], nothing: str) -> None:
+    def attempt(label: str, work: Callable[[], list[str]], nothing: str, prefix: str = "") -> None:
         nonlocal ok
         try:
             found = work()
             session.commit()
-            notes.extend(f"{label}: {f}" for f in found or [nothing])
+            notes.extend([f"{prefix}{label}: {f}" for f in found] or [f"{label}: {nothing}"])
         except Exception as exc:  # one changed page shouldn't stop the rest
             ok = False
             session.rollback()
@@ -114,8 +121,9 @@ def run_sync(session: Session, client: wiki.WikiClient) -> FetchLog:
     else:
         for spec in LISTS:
             attempt(spec.label, lambda: _sync_list(patch, spec, client), "no changes")
-        attempt("Kingsmarch numbers", lambda: wiki.check_kingsmarch(client), "match the wiki")
-        attempt("Gem corruption odds", lambda: wiki.check_gem_odds(client, rules_for(patch)), "match the wiki")
+        attempt("Kingsmarch numbers", lambda: wiki.check_kingsmarch(client), "match the wiki", CHECK)
+        attempt("Gem corruption odds", lambda: wiki.check_gem_odds(client, rules_for(patch)), "match the wiki", CHECK)
+        attempt("Kingsmarch weights", lambda: _missing_weights(patch), "none missing", CHECK)
     entry = FetchLog(source=SOURCE, started_at=started, finished_at=utcnow(), ok=ok, message="\n".join(notes))
     session.add(entry)
     session.commit()
@@ -123,11 +131,14 @@ def run_sync(session: Session, client: wiki.WikiClient) -> FetchLog:
 
 
 def is_due(session: Session) -> bool:
-    """A failed sync doesn't count, so it's tried again at the next check."""
+    """After a week, or when a new league has started. A failed sync doesn't count, so the next check tries again."""
     last = session.scalar(
         select(FetchLog.started_at)
         .where(FetchLog.source == SOURCE, FetchLog.ok)
         .order_by(FetchLog.started_at.desc())
         .limit(1)
     )
-    return last is None or utcnow() - last >= timedelta(days=settings.wiki_interval_days)
+    if last is None or utcnow() - last >= timedelta(days=settings.wiki_interval_days):
+        return True
+    league = current_league(session)
+    return league is not None and league.first_seen_at > last

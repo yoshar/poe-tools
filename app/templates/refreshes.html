@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Refreshes · PoE Tools{% endblock %}
+{% macro when(t) %}<time datetime="{{ t.isoformat() }}">{{ t.strftime('%Y-%m-%d %H:%M UTC') }}</time>{% endmacro %}
+{% set labels = {"ok": "OK", "running": "Running now", "waiting": "Not run yet", "failed": "Failed", "late": "Late", "check": "Needs a look"} %}
+{% block content %}
+<h1>Refreshes</h1>
+{% if not scheduler_on %}<p class="warn">Automatic refreshes are turned off (RUN_SCHEDULER).</p>{% endif %}
+{% if patch and patch.needs_review %}
+<p class="warn">{{ patch.name }} started and its game data was copied from the last league. Go through it, then mark it as reviewed in <a href="/admin/patches/{{ patch.id }}">Admin</a>.</p>
+{% endif %}
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Source</th><th>Status</th><th>Last success</th><th>Next due</th><th>Last 7 days</th></tr></thead>
+  <tbody>
+  {% for s in statuses %}
+    <tr>
+      <td>{% if s.every %}<a href="#{{ s.name|replace(' ', '-') }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}
+        <div class="small muted">{{ s.feeds }}</div>{% if s.needs_a_look and not s.every %}<div class="small"><b>{{ s.message }}</b></div>{% endif %}</td>
+      <td class="nowrap"><span class="tag {{ 'add' if s.state == 'ok' else 'del' if s.needs_a_look else '' }}">{{ labels[s.state] }}</span></td>
+      <td class="nowrap">{% if s.last_ok %}{{ when(s.last_ok) }}{% else %}never{% endif %}</td>
+      <td class="nowrap">{% if s.next_due %}{{ when(s.next_due) }}{% elif not s.every %}by hand{% endif %}</td>
+      <td class="nowrap">{% if s.every %}{{ s.ok_count }} ok, {{ s.failed_count }} failed{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% for s in statuses if s.every %}
+<h2 id="{{ s.name|replace(' ', '-') }}">{{ s.name }}</h2>
+{% if s.state == "failed" %}<p class="warn">The last try, {{ when(s.last_try) }}, failed. The pages keep the last good data.</p>{% endif %}
+{% if s.state == "late" %}<p class="warn">Nothing has succeeded for longer than it should. The pages keep the last good data.</p>{% endif %}
+{% for c in checks_in(s.message) %}<p class="warn">{{ c }}</p>{% endfor %}
+{% if s.problems %}
+<p>What went wrong or didn't happen in the last 7 days:</p>
+<div class="table-wrap"><table>
+  <tbody>
+  {% for p in s.problems[:50] %}
+    <tr><td class="nowrap">{{ when(p.at) }}{% if p.until %} to {{ when(p.until) }}{% endif %}</td><td><pre class="small">{{ p.message }}</pre></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if s.problems|length > 50 %}<p class="small muted">And {{ s.problems|length - 50 }} more.</p>{% endif %}
+{% elif s.runs %}
+<p class="muted">No failures or gaps in the last 7 days.</p>
+{% endif %}
+{% if s.runs %}
+<details><summary>Latest runs</summary>
+<div class="table-wrap"><table>
+  <tbody>
+  {% for r in s.runs %}
+    <tr><td class="nowrap">{{ when(r.started_at) }}</td><td>{{ "OK" if r.ok else "Not finished" if not r.finished_at else "Failed" }}</td><td><pre class="small">{{ r.message }}</pre></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></details>
+{% endif %}
+{% endfor %}
+
+<p class="small muted">To refresh something now, use the buttons in <a href="/admin">Admin</a>. What to do at the start of a league is in
+  <a href="https://github.com/yoshar/poe-tools/blob/main/docs/league-start.md" target="_blank" rel="noopener">the league start checklist</a>.</p>
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('refreshes.js') }}"></script>{% endblock %}

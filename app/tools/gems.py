@@ -47,6 +47,7 @@ RARE_LISTINGS = 100  # rare: a level 1 copy costs over a divine and fewer than t
 
 # {name: {"max_level", "xp", "vendor", "tooltip"}} from the game files; rebuilt by `python -m app.update_gem_data`.
 GEM_DATA_FILE = Path(__file__).parent.parent / "data" / "gems.json"
+GEM_BUILT_FILE = GEM_DATA_FILE.with_name("gems_built.json")  # when that was, for /refreshes
 
 
 @cache
