@@ -65,10 +65,12 @@ table { width: 100%; border-collapse: collapse; background: var(--panel); border
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
 .weak-row td { color: var(--muted); }
 .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; }
 .tag.add { color: var(--good); }
 .tag.del { color: var(--bad); }
+.tag.weak { color: var(--warn-text); background: var(--warn-bg); border-color: transparent; }
 .notes { margin-top: 12px; padding-left: 18px; }
 pre { margin: 0; white-space: pre-wrap; }
 

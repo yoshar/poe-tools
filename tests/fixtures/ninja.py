@@ -116,13 +116,15 @@ UNIQUE_WEAPONS = {
 }
 
 
-def _gem(name, variant, chaos, listings=50):
+def _gem(name, variant, chaos, listings=50, count=None, days=7):
     """A SkillGem line. `variant` is poe.ninja's label: level, /quality, and c for corrupted, e.g. "21/20c"."""
     level, _, quality = variant.removesuffix("c").partition("/")
     slug = name.lower().replace(" ", "-").replace("'", "")
     d = {"id": abs(hash((name, variant))) % 10**6, "name": name, "variant": variant, "gemLevel": int(level),
          "detailsId": f"{slug}-{variant.replace('/', '-')}", "chaosValue": chaos,
          "divineValue": round(chaos / 151.5, 2), "listingCount": listings,
+         "count": listings if count is None else count,
+         "sparkLine": {"totalChange": 0, "data": [0] * days + [None] * (7 - days)},
          "icon": "https://web.poecdn.com/gen/image/x/" + name.replace(" ", "") + ".png"}
     if quality:
         d["gemQuality"] = int(quality)
@@ -154,6 +156,10 @@ SKILL_GEMS = {
         _gem("Empower Support", "3c", 80), _gem("Empower Support", "4c", 900),
         _gem("Eclipse Support", "1", 10000), _gem("Eclipse Support", "3/20", 13000), _gem("Eclipse Support", "3/20c", 6000),
         _gem("Eclipse Support", "3/23c", 6100, listings=11), _gem("Eclipse Support", "4/20c", 78000),
+        _gem("Generosity Support", "1", 1), _gem("Generosity Support", "20", 680, listings=105, count=2, days=4),
+        _gem("Greater Spell Echo Support", "1", 10000, listings=8), _gem("Greater Spell Echo Support", "3/20", 12510, listings=6),
+        _gem("Lightning Tendrils", "1", 1), _gem("Lightning Tendrils", "20", 4),
+        _gem("Brand New Support", "1", 1), _gem("Brand New Support", "20", 5),
         _gem("Awakened Empower Support", "1", 9000), _gem("Awakened Empower Support", "4", 30000, listings=3),
         _gem("Awakened Empower Support", "4c", 20000, listings=2), _gem("Awakened Empower Support", "5c", 200000, listings=1),
     ]

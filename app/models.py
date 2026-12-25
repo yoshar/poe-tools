@@ -64,6 +64,9 @@ class ItemPrice(Base):
     chaos_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     divine_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     listing_count: Mapped[int | None] = mapped_column(Integer, nullable=True)  # stash items only
+    # Stash items only: observations behind the price, and how many of the last 7 days had a price at all.
+    sample_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    days_priced: Mapped[int | None] = mapped_column(Integer, nullable=True)
     volume_chaos: Mapped[float | None] = mapped_column(Float, nullable=True)  # exchange items only
     icon: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Tooltip data from poe.ninja: {"implicit": [...], "explicit": [...], "flavour": "..."}

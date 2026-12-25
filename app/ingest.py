@@ -120,6 +120,8 @@ def store_category(session: Session, league: League, category: str, result) -> i
         row.item_class = ln.item_class
         row.gem_level = ln.gem_level
         row.gem_quality = ln.gem_quality
+        row.sample_count = ln.sample_count
+        row.days_priced = ln.days_priced
         row.updated_at = now
         if write_history:
             session.add(

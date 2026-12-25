@@ -199,5 +199,6 @@ def gem_leveling_page(request: Request, session: Session = Depends(get_session))
     return templates.TemplateResponse(
         request,
         "gem_leveling.html",
-        {"league": current_league(session), "thresholds": {"low_listings": settings.low_listing_threshold}},
+        {"league": current_league(session), "min_samples": gems.MIN_SAMPLES, "min_days": gems.MIN_DAYS_PRICED,
+         "rare_listings": gems.RARE_LISTINGS},
     )

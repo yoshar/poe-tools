@@ -15,7 +15,8 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **Gem Corruption**: the average profit of hitting a max-level gem with a Vaal Orb, and then with a Lapidary Lens
   (Doryani's Institute), for every gem poe.ninja lists. Ranks what is worth corrupting, shows every result with its
   chance and price for one gem. The odds are game data you maintain per patch in `/admin`.
-- **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, with ROI.
+- **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, per 100 million
+  experience. Marks weak markets (few observations behind the price) apart from gems that are just rare.
 
 ## How it works
 
@@ -32,6 +33,9 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **Game data you maintain** (Garish Power outcomes, the T0 unique list and the gem corruption odds now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
+
+- **Gem experience** comes from the game files, by way of RePoE, in `app/data/gem_xp.json`. poe.ninja doesn't have it.
+  Run `python -m app.update_gem_xp` when a patch adds or changes gems; gems missing from it show no experience.
 
 ## Building a new tool page
 

@@ -7,7 +7,8 @@ from app.ingest import run_fetch
 from app.models import Patch, PriceHistory
 from app.patches import copy_patch
 from app.seed import seed_if_empty
-from app.tools.gems import DEFAULT_RULES, State, corrupt
+from app.tools.gems import DEFAULT_RULES, State, corrupt, gem_xp
+from app.update_gem_xp import extract
 
 
 def roll(state=State(20, 20), max_level=20, has_vaal=True, quality_matters=True, rules=DEFAULT_RULES):
@@ -186,9 +187,45 @@ def test_market_and_leveling(client):
     assert gems["Awakened Empower Support"]["gamble"] and gems["Awakened Empower Support"]["unreliable"]
     assert not gems["Empower Support"]["gamble"]
     levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
-    assert levels["Grace"]["profit"] == 9 and levels["Grace"]["roi"] == 9
-    assert levels["Empower Support"]["profit"] == 70
-    assert levels["Awakened Empower Support"]["max_level"] == 4 and levels["Awakened Empower Support"]["unreliable"]
+    assert levels["Grace"]["profit"] == 9 and not levels["Grace"]["weak"]
+    assert levels["Empower Support"]["profit"] == 70 - 10  # less 20 Gemcutter's Prisms
+    assert levels["Awakened Empower Support"]["max_level"] == 4 and levels["Awakened Empower Support"]["weak"]
+
+
+def test_leveling_ranks_by_profit_per_xp(client):
+    rows = client.get("/api/tools/gem-leveling").json()["gems"]
+    levels = {r["name"]: r for r in rows}
+    assert "roi" not in rows[0]
+    grace = levels["Grace"]
+    assert grace["xp"] == gem_xp()["Grace"]["xp"] and not grace["with_quality"]
+    assert grace["profit_per_100m"] == pytest.approx(9 / grace["xp"] * 1e8)
+    # Quality halves the experience of the exceptional gems, and only those.
+    assert levels["Eclipse Support"]["with_quality"] and levels["Eclipse Support"]["xp"] == round(1666045137 / 2)
+    assert levels["Greater Spell Echo Support"]["xp"] == 1666045137
+    ranks = [r["profit_per_100m"] for r in rows if r["profit_per_100m"] is not None]
+    assert ranks == sorted(ranks, reverse=True)
+    # One isn't in the game data yet, and the game data has the wrong max level for the other.
+    assert {r["name"] for r in rows if r["xp"] is None} == {"Brand New Support", "Lightning Tendrils"}
+    assert {r["name"] for r in rows[-2:]} == {"Brand New Support", "Lightning Tendrils"}
+    assert levels["Lightning Tendrils"]["max_level"] == 20
+
+
+def test_weak_markets_are_not_just_rare_gems(client):
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
+    generosity = levels["Generosity Support"]  # 105 listings, but only 2 behind the price
+    assert generosity["weak"] and not generosity["rare"] and len(generosity["warnings"]) == 2
+    echo = levels["Greater Spell Echo Support"]  # few listings, priced every day
+    assert echo["rare"] and not echo["weak"]
+
+
+def test_gem_xp_from_the_game_files():
+    def entry(name, top, xp):
+        return {"display_name": name, "base_item": {"max_level": top}, "per_level": {str(top): {"experience": xp}}}
+
+    assert extract({
+        "A": entry("Arc", 20, 300), "ARoyale": entry("Arc", 10, 5), "B": entry("Arc", 1, 0),
+        "C": entry("Portal", 1, 0), "D": {"display_name": "Monster skill", "base_item": None},
+    }) == {"Arc": {"max_level": 20, "xp": 300}, "Portal": {"max_level": 1, "xp": None}}
 
 
 def test_rules_are_edited_per_patch(client, session):

@@ -8,16 +8,17 @@
 {% else %}
 <div class="controls">
   <label for="search">Search <input type="search" id="search" placeholder="Gem…" autocomplete="off"></label>
-  <label class="check"><input type="checkbox" id="show-weak"> Show gems with unreliable prices</label>
+  <label class="check"><input type="checkbox" id="hide-weak"> Hide weak markets</label>
 </div>
 <p class="small muted" id="summary">Loading prices…</p>
 <div class="table-wrap">
 <table id="leveling" class="sortable">
   <thead><tr>
-    <th data-key="name">Gem</th><th data-key="max_level" class="num">Max level</th>
-    <th data-key="buy" class="num">Level 1 price</th><th data-key="sell" class="num">Max level price</th>
+    <th data-key="name">Gem</th><th>Market</th><th data-key="max_level" class="num" title="Max level without corruption">Max lvl</th>
+    <th data-key="buy" class="num" title="Level 1 price">Buy</th><th data-key="sell" class="num" title="Max level price">Sell</th>
     <th data-key="profit" class="num">Profit</th>
-    <th data-key="roi" class="num" title="Profit divided by the level 1 price">ROI</th>
+    <th data-key="xp" class="num" title="Experience from level 1 to max level">XP</th>
+    <th data-key="profit_per_100m" class="num" title="Profit for every 100 million experience the gem needs">Per 100M XP</th>
     <th data-key="sell_listings" class="num" title="Max level gems listed">Listings</th>
   </tr></thead>
   <tbody></tbody>
@@ -26,8 +27,9 @@
 <ul class="notes small muted">
   <li>Buy at level 1, level it in your off hand, sell at max level. Both prices are for uncorrupted gems without quality.</li>
   <li>Gems only listed at 20% quality have the cost of 20 Gemcutter's Prisms taken off, unless their quality only adds experience.</li>
-  <li>Some gems need far more experience than others, such as exceptional and awakened gems. That isn't counted here.</li>
-  <li>A price is unreliable with fewer than {{ thresholds.low_listings }} listings.</li>
+  <li>* Quality on Empower, Enhance, Enlighten, Eclipse and their awakened versions speeds up leveling. These rows add 20% quality first: half the experience, and the cost of 20 Gemcutter's Prisms taken off the profit.</li>
+  <li><b>Weak</b>: poe.ninja's price rests on fewer than {{ min_samples }} listings, or was seen on fewer than {{ min_days }} of the last 7 days. Don't count on selling at it.</li>
+  <li><b>Rare</b>: a level 1 copy costs over a divine and fewer than {{ rare_listings }} are for sale. You may not find enough to fill your off hand.</li>
 </ul>
 {% endif %}
 {% endblock %}

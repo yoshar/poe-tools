@@ -11,9 +11,11 @@ Corruption rules (PoE 3.30), kept per patch in `Patch.gem_rules` and editable in
 
 Everything except `*_for_league` is pure: prices in, numbers out.
 """
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cache, cached_property
+from pathlib import Path
 from typing import NamedTuple
 
 from sqlalchemy import select
@@ -37,6 +39,20 @@ VAAL_NAMES = {
 SAME_PRICE = 0.75  # a worse copy selling for at least this share of a better one means buyers don't care
 MIN_TARGET_SHARE = 0.05  # don't call a result a target when it brings in less of the winnings than this
 UNRELIABLE_SHARE = 0.25  # flag a gem when more than this share of its value rests on weak prices
+# Leveling: a price is weak with fewer observations or priced days (of 7) than this.
+MIN_SAMPLES = 5
+MIN_DAYS_PRICED = 5
+BUY_MATTERS_SHARE = 0.1  # a weak level 1 price only matters when it's at least this share of the max level one
+RARE_LISTINGS = 100  # rare: a level 1 copy costs over a divine and fewer than this are listed
+
+# {name: {"max_level", "xp"}} from the game files; rebuilt by `python -m app.update_gem_xp`.
+GEM_XP_FILE = Path(__file__).parent.parent / "data" / "gem_xp.json"
+
+
+@cache
+def gem_xp() -> dict[str, dict]:
+    return json.loads(GEM_XP_FILE.read_text(encoding="utf-8"))
+
 
 DEFAULT_RULES = {
     # Relative weights of the four Vaal Orb results.
@@ -170,6 +186,7 @@ class Gem:
     vaal_name: str | None
     max_level: int
     quality_matters: bool
+    xp: int | None = None  # total experience from level 1 to max level
 
     @property
     def has_vaal(self) -> bool:
@@ -223,7 +240,7 @@ class Gem:
 
 
 def natural_max_level(rows: list[ItemPrice]) -> int:
-    """Highest level without corruption. poe.ninja doesn't say, so it's read off the levels it lists."""
+    """Highest level without corruption, read off the levels poe.ninja lists: for gems too new for gem_xp.json."""
     top = max(max(_level(r) - 1, 1) if r.corrupted else _level(r) for r in rows)
     return 20 if top > 7 else top
 
@@ -259,7 +276,12 @@ def group_gems(rows: list[ItemPrice], rules: dict) -> dict[str, Gem]:
         if is_vaal_gem(name):  # already corrupted, so never an input
             continue
         vaal = vaal_name(name, known)
-        gems[name] = Gem(name, lines, by_name.get(vaal, []), vaal, natural_max_level(lines), name not in xp)
+        known_xp = gem_xp().get(name) or {}
+        max_level = known_xp.get("max_level") or natural_max_level(lines)
+        if any(not r.corrupted and _level(r) > max_level for r in lines):
+            # The game files list Lightning Tendrils as a single-level gem, but it's traded at 20.
+            known_xp, max_level = {}, natural_max_level(lines)
+        gems[name] = Gem(name, lines, by_name.get(vaal, []), vaal, max_level, name not in xp, known_xp.get("xp"))
     return gems
 
 
@@ -519,52 +541,87 @@ class LevelingRow:
     buy: float
     sell: float
     profit: float
-    roi: float | None
+    xp: int | None  # experience to max level, None when it isn't known
+    profit_per_100m: float | None
+    with_quality: bool  # 20% quality goes on first to halve the experience; profit and xp include it
     buy_listings: int | None
     sell_listings: int | None
-    unreliable: bool
+    rare: bool
+    weak: bool
     warnings: list[str]
     item: dict
 
 
-def leveling(gems: dict[str, Gem], gcp: float | None) -> list[LevelingRow]:
-    """Level 1 against max level, both uncorrupted and without quality, biggest gain first."""
+def weak_market(r: ItemPrice) -> list[str]:
+    """Why a price can't be trusted.
+
+    Listings alone don't tell: some gems list a hundred copies with two real observations behind the price, while
+    a rare gem in demand has few listings but a price that is seen every day.
+    """
+    if r.sample_count is None:
+        return price_warnings(None, r.listing_count)
+    w = []
+    if r.sample_count < MIN_SAMPLES:
+        w.append(f"poe.ninja's price rests on only {r.sample_count} of its listings")
+    if r.days_priced is not None and r.days_priced < MIN_DAYS_PRICED:
+        w.append(f"only priced on {r.days_priced} of the last 7 days")
+    return w
+
+
+def leveling(gems: dict[str, Gem], gcp: float | None, chaos_per_divine: float | None) -> list[LevelingRow]:
+    """Level 1 against max level, both uncorrupted and without quality, most profit per experience first."""
     out = []
     for gem in gems.values():
         lv = gem.max_level
         buy, top = gem.uncorrupted(1, 0), gem.uncorrupted(lv, 0)
         if buy is None or lv < 2:
             continue
+        prisms = 0.0
         if top is not None:
-            sell = _capped(_price(top), [r for r in gem.rows if not r.corrupted and _level(r) >= lv and r is not top])
-        elif not gem.quality_matters and (top := gem.uncorrupted(lv, START_QUALITY)):
-            sell = _price(top)  # quality adds nothing a buyer would pay for
-        elif gcp is not None and (top := gem.uncorrupted(lv, START_QUALITY)):
-            # Most exceptional gems are only listed with quality, so take off what adding it costs.
-            sell = _price(top)
-            sell.chaos = max(sell.chaos - START_QUALITY * gcp, 0.0)
+            better = [r for r in gem.rows if not r.corrupted and _level(r) >= lv and r is not top]
+            caps = [r for r in better if r.chaos_value < top.chaos_value and not _is_weak(r)]
+            top = min(caps, key=lambda r: r.chaos_value, default=top)  # see _capped
+        elif top := gem.uncorrupted(lv, START_QUALITY):
+            # Most exceptional gems are only listed with quality, so take off what adding it costs. When quality is
+            # only experience, a buyer doesn't pay for it.
+            if gem.quality_matters:
+                if gcp is None:
+                    continue
+                prisms = START_QUALITY * gcp
         else:
             continue
-        # A 1c level 1 gem is normal, so only the listing count matters on the buying side.
-        warnings = [f"Level 1: {w}" for w in price_warnings(None, buy.listing_count)] + [
-            f"Level {lv}: {w}" for w in sell.warnings
-        ]
+        sell = max(top.chaos_value - prisms, 0.0)
+        profit, xp, with_quality = sell - buy.chaos_value, gem.xp, False
+        if xp and not gem.quality_matters and gcp is not None:
+            # 5% more experience per 1% quality, so 20% halves what the gem needs.
+            boosted = profit - START_QUALITY * gcp
+            if boosted / (xp / 2) > profit / xp:
+                profit, xp, with_quality = boosted, round(xp / 2), True
+        warnings = [f"Level {lv}: {w}" for w in weak_market(top)]
+        if buy.chaos_value >= BUY_MATTERS_SHARE * sell:
+            warnings = [f"Level 1: {w}" for w in weak_market(buy)] + warnings
         out.append(
             LevelingRow(
                 name=gem.name,
                 max_level=lv,
                 buy=buy.chaos_value,
-                sell=sell.chaos,
-                profit=sell.chaos - buy.chaos_value,
-                roi=(sell.chaos - buy.chaos_value) / buy.chaos_value if buy.chaos_value else None,
+                sell=sell,
+                profit=profit,
+                xp=xp,
+                profit_per_100m=profit / xp * 1e8 if xp else None,
+                with_quality=with_quality,
                 buy_listings=buy.listing_count,
-                sell_listings=sell.listings,
-                unreliable=bool(warnings),
+                sell_listings=top.listing_count,
+                rare=bool(chaos_per_divine)
+                and buy.chaos_value >= chaos_per_divine
+                and buy.listing_count is not None
+                and buy.listing_count < RARE_LISTINGS,
+                weak=bool(warnings),
                 warnings=warnings,
                 item=item_view(gem.name, "", top),
             )
         )
-    out.sort(key=lambda r: -r.profit)
+    out.sort(key=lambda r: (r.profit_per_100m is None, -(r.profit_per_100m or 0)))
     return out
 
 
@@ -616,12 +673,12 @@ def market_for_league(session: Session, league: League, vaal_cost=None, lens_cos
 
 
 def leveling_for_league(session: Session, league: League) -> dict:
-    """Every gem ranked by what leveling it from 1 to max adds."""
+    """Every gem ranked by what leveling it from 1 to max adds per experience."""
     _, gems, currency = _load(session, league)
     return {
         "league": league.name,
         "prices_updated_at": league.prices_updated_at.isoformat() if league.prices_updated_at else None,
-        "gems": leveling(gems, currency.get("Gemcutter's Prism")),
+        "gems": leveling(gems, currency.get("Gemcutter's Prism"), league.chaos_per_divine),
     }
 
 
