@@ -45,13 +45,21 @@ MIN_DAYS_PRICED = 5
 BUY_MATTERS_SHARE = 0.1  # a weak level 1 price only matters when it's at least this share of the max level one
 RARE_LISTINGS = 100  # rare: a level 1 copy costs over a divine and fewer than this are listed
 
-# {name: {"max_level", "xp"}} from the game files; rebuilt by `python -m app.update_gem_xp`.
-GEM_XP_FILE = Path(__file__).parent.parent / "data" / "gem_xp.json"
+# {name: {"max_level", "xp", "vendor", "tooltip"}} from the game files; rebuilt by `python -m app.update_gem_data`.
+GEM_DATA_FILE = Path(__file__).parent.parent / "data" / "gems.json"
 
 
 @cache
-def gem_xp() -> dict[str, dict]:
-    return json.loads(GEM_XP_FILE.read_text(encoding="utf-8"))
+def gem_data() -> dict[str, dict]:
+    return json.loads(GEM_DATA_FILE.read_text(encoding="utf-8"))
+
+
+def gem_item(name: str, row: ItemPrice) -> dict:
+    """item_view with the gem tooltip instead of an item's mods."""
+    view, known = item_view(name, "", row), gem_data().get(name)
+    if known:
+        view["details"] = {"gem": {"max_level": known["max_level"], **known["tooltip"]}}
+    return view
 
 
 DEFAULT_RULES = {
@@ -187,6 +195,7 @@ class Gem:
     max_level: int
     quality_matters: bool
     xp: int | None = None  # total experience from level 1 to max level
+    vendor: bool = False  # sold by an NPC
 
     @property
     def has_vaal(self) -> bool:
@@ -240,7 +249,7 @@ class Gem:
 
 
 def natural_max_level(rows: list[ItemPrice]) -> int:
-    """Highest level without corruption, read off the levels poe.ninja lists: for gems too new for gem_xp.json."""
+    """Highest level without corruption, read off the levels poe.ninja lists: for gems too new for gems.json."""
     top = max(max(_level(r) - 1, 1) if r.corrupted else _level(r) for r in rows)
     return 20 if top > 7 else top
 
@@ -276,12 +285,21 @@ def group_gems(rows: list[ItemPrice], rules: dict) -> dict[str, Gem]:
         if is_vaal_gem(name):  # already corrupted, so never an input
             continue
         vaal = vaal_name(name, known)
-        known_xp = gem_xp().get(name) or {}
-        max_level = known_xp.get("max_level") or natural_max_level(lines)
+        data = gem_data().get(name) or {}
+        max_level = data.get("max_level") or natural_max_level(lines)
         if any(not r.corrupted and _level(r) > max_level for r in lines):
             # The game files list Lightning Tendrils as a single-level gem, but it's traded at 20.
-            known_xp, max_level = {}, natural_max_level(lines)
-        gems[name] = Gem(name, lines, by_name.get(vaal, []), vaal, max_level, name not in xp, known_xp.get("xp"))
+            data, max_level = {**data, "xp": None}, natural_max_level(lines)
+        gems[name] = Gem(
+            name,
+            lines,
+            by_name.get(vaal, []),
+            vaal,
+            max_level,
+            name not in xp,
+            xp=data.get("xp"),
+            vendor=data.get("vendor", False),
+        )
     return gems
 
 
@@ -512,7 +530,7 @@ def evaluate(
         lens_weak_share=lens_weak_share,
         lens_unreliable=lens_weak_share > UNRELIABLE_SHARE or bool(start_price.warnings),
         warnings=start_price.warnings,
-        item=item_view(gem.name, "", row),
+        item=gem_item(gem.name, row),
     )
     outcomes = _outcomes(gem, first, price, base, lens_gains.get)
     wins = sorted((o for o in outcomes if o.profit > 0), key=lambda o: -o.chance * o.profit)
@@ -546,6 +564,7 @@ class LevelingRow:
     with_quality: bool  # 20% quality goes on first to halve the experience; profit and xp include it
     buy_listings: int | None
     sell_listings: int | None
+    vendor: bool
     rare: bool
     weak: bool
     warnings: list[str]
@@ -612,13 +631,14 @@ def leveling(gems: dict[str, Gem], gcp: float | None, chaos_per_divine: float | 
                 with_quality=with_quality,
                 buy_listings=buy.listing_count,
                 sell_listings=top.listing_count,
+                vendor=gem.vendor,
                 rare=bool(chaos_per_divine)
                 and buy.chaos_value >= chaos_per_divine
                 and buy.listing_count is not None
                 and buy.listing_count < RARE_LISTINGS,
                 weak=bool(warnings),
                 warnings=warnings,
-                item=item_view(gem.name, "", top),
+                item=gem_item(gem.name, top),
             )
         )
     out.sort(key=lambda r: (r.profit_per_100m is None, -(r.profit_per_100m or 0)))

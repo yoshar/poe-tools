@@ -4,6 +4,7 @@
 //   cell.innerHTML = Items.link(item, { warnings: ["..."] });
 // where `item` is the JSON from app/items.py `item_view()`:
 //   { name, base_type, icon, wiki_url, details: { implicit, explicit, mutated, flavour, level_required } }
+//   (for a gem: details: { gem: { max_level, tags, props, requires, description, stats, quality } })
 //
 // Server-rendered pages can use the Jinja macro in templates/_items.html instead. Either way, any element
 // with a data-item attribute anywhere on the page gets the tooltip; no per-page setup is needed.
@@ -29,8 +30,25 @@ window.Items = (function () {
     )}</span></a>${warnBadge(opts.warnings)}</span>`;
   }
 
+  // Gem tooltip, in the game's order. `gem` is `details.gem`, see gem_item() in app/tools/gems.py.
+  function gemHtml(name, gem) {
+    const prop = (k, v) => `<div class="tt-prop">${esc(k)}: <b>${esc(v)}</b></div>`;
+    const parts = [
+      (gem.tags ? `<div class="tt-prop">${esc(gem.tags)}</div>` : "") +
+        prop("Level", `${gem.max_level} (Max)`) +
+        (gem.props || []).map(([k, v]) => prop(k, v)).join(""),
+    ];
+    if (gem.requires) parts.push(`<div class="tt-prop">Requires <b>${esc(gem.requires)}</b></div>`);
+    if (gem.description) parts.push(lines([gem.description], "tt-desc"));
+    if (gem.stats) parts.push(lines(gem.stats, "tt-mod"));
+    if (gem.quality) parts.push(`<div class="tt-prop">Additional effects from 20% quality:</div>` + lines(gem.quality, "tt-mod"));
+    return `<div class="tt-header"><div class="tt-name">${esc(name)}</div></div>
+      <div class="tt-body">${parts.join('<div class="tt-sep"></div>')}</div>`;
+  }
+
   function tooltipHtml(item) {
     const d = item.details || {};
+    if (d.gem) return gemHtml(item.name, d.gem);
     const parts = [];
     if (d.level_required) parts.push(`<div class="tt-prop">Requires Level <b>${esc(d.level_required)}</b></div>`);
     if (d.implicit && d.implicit.length) parts.push(lines(d.implicit, "tt-mod"));
@@ -64,6 +82,7 @@ window.Items = (function () {
       try { item = JSON.parse(el.dataset.item); } catch (e) { return; }
       current = el;
       tip.innerHTML = tooltipHtml(item);
+      tip.classList.toggle("gem", !!(item.details && item.details.gem));
       tip.hidden = false;
       place(x, y);
     }

@@ -7,8 +7,8 @@ from app.ingest import run_fetch
 from app.models import Patch, PriceHistory
 from app.patches import copy_patch
 from app.seed import seed_if_empty
-from app.tools.gems import DEFAULT_RULES, State, corrupt, gem_xp
-from app.update_gem_xp import extract
+from app.tools.gems import DEFAULT_RULES, State, corrupt, gem_data
+from app.update_gem_data import extract, quality_text
 
 
 def roll(state=State(20, 20), max_level=20, has_vaal=True, quality_matters=True, rules=DEFAULT_RULES):
@@ -197,7 +197,7 @@ def test_leveling_ranks_by_profit_per_xp(client):
     levels = {r["name"]: r for r in rows}
     assert "roi" not in rows[0]
     grace = levels["Grace"]
-    assert grace["xp"] == gem_xp()["Grace"]["xp"] and not grace["with_quality"]
+    assert grace["xp"] == gem_data()["Grace"]["xp"] and not grace["with_quality"]
     assert grace["profit_per_100m"] == pytest.approx(9 / grace["xp"] * 1e8)
     # Quality halves the experience of the exceptional gems, and only those.
     assert levels["Eclipse Support"]["with_quality"] and levels["Eclipse Support"]["xp"] == round(1666045137 / 2)
@@ -218,14 +218,39 @@ def test_weak_markets_are_not_just_rare_gems(client):
     assert echo["rare"] and not echo["weak"]
 
 
-def test_gem_xp_from_the_game_files():
-    def entry(name, top, xp):
-        return {"display_name": name, "base_item": {"max_level": top}, "per_level": {str(top): {"experience": xp}}}
+def test_vendor_gems_and_tooltips(client):
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
+    assert levels["Grace"]["vendor"] and levels["Arc"]["vendor"]
+    assert not any(levels[n]["vendor"] for n in ("Empower Support", "Greater Spell Echo Support", "Brand New Support"))
+    tip = levels["Grace"]["item"]["details"]["gem"]
+    assert tip["max_level"] == 20 and ["Reservation", "50% Mana"] in tip["props"]
+    assert tip["quality"] == ["40% increased Area of Effect"]
+    assert gem(client, "Grace")["item"]["details"]["gem"] == tip
+    assert "gem" not in (levels["Brand New Support"]["item"]["details"] or {})
 
-    assert extract({
-        "A": entry("Arc", 20, 300), "ARoyale": entry("Arc", 10, 5), "B": entry("Arc", 1, 0),
-        "C": entry("Portal", 1, 0), "D": {"display_name": "Monster skill", "base_item": None},
-    }) == {"Arc": {"max_level": 20, "xp": 300}, "Portal": {"max_level": 1, "xp": None}}
+
+def test_quality_text():
+    assert quality_text("{a_+%}% increased Damage", {"a_+%": 500}) == "10% increased Damage"
+    assert quality_text("{a}% to Critical Strike Multiplier", {"a": 2000}) == "+40% to Critical Strike Multiplier"
+    assert quality_text("Base radius is {r/locations_to_metres} metres", {"r": 150}) == "+0.3 metres to base radius"
+    assert quality_text("{a}% increased Duration", {"a": -500}) == "10% reduced Duration"
+    assert quality_text("Damage {f}% [DamageFaster|Faster]", {"f": 500}) == "Damage 10% Faster"
+
+
+def test_gem_data_from_the_game_files():
+    def entry(name, top, xp, id_=None, base=None):
+        return {"display_name": name, "is_support": False, "static": {}, "per_level": {str(top): {"experience": xp}},
+                "base_item": {"id": id_ or name, "display_name": base or name, "max_level": top}}
+
+    quests = {"q": {"reward_offers": {"q": {"quest": {"Portal": {}}, "vendor": {"Arc": {"npc": "Nessa"}}}}}}
+    out = extract({
+        "Arc": entry("Arc", 20, 300), "ArcRoyale": entry("Arc", 10, 5), "ArcOld": entry("Arc", 1, 0),
+        "ArcAltX": entry("Arc of Surging", 20, 300, "Arc", "Arc"), "Portal": entry("Portal", 1, 0),
+        "Monster": {"display_name": "Monster skill", "base_item": None},
+    }, quests)
+    assert {n: (g["max_level"], g["xp"], g["vendor"]) for n, g in out.items()} == {
+        "Arc": (20, 300, True), "Arc of Surging": (20, 300, False), "Portal": (1, None, False)
+    }
 
 
 def test_rules_are_edited_per_patch(client, session):

@@ -16,7 +16,8 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   (Doryani's Institute), for every gem poe.ninja lists. Ranks what is worth corrupting, shows every result with its
   chance and price for one gem. The odds are game data you maintain per patch in `/admin`.
 - **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, per 100 million
-  experience. Marks weak markets (few observations behind the price) apart from gems that are just rare.
+  experience. Marks weak markets (few observations behind the price) apart from gems that are just rare, and can show
+  only gems that vendors sell.
 
 ## How it works
 
@@ -34,8 +35,9 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
-- **Gem experience** comes from the game files, by way of RePoE, in `app/data/gem_xp.json`. poe.ninja doesn't have it.
-  Run `python -m app.update_gem_xp` when a patch adds or changes gems; gems missing from it show no experience.
+- **Gem data** poe.ninja doesn't have (experience, max levels, tooltips, which gems vendors sell) is in
+  `app/data/gems.json`. It comes from the game files, by way of RePoE and exile-leveling. Run
+  `python -m app.update_gem_data` when a patch adds or changes gems; gems missing from it show no experience or tooltip.
 
 ## Building a new tool page
 

@@ -9,6 +9,7 @@
 <div class="controls">
   <label for="search">Search <input type="search" id="search" placeholder="Gem…" autocomplete="off"></label>
   <label class="check"><input type="checkbox" id="hide-weak"> Hide weak markets</label>
+  <label class="check"><input type="checkbox" id="vendor"> Only vendor gems</label>
 </div>
 <p class="small muted" id="summary">Loading prices…</p>
 <div class="table-wrap">
@@ -30,6 +31,7 @@
   <li>* Quality on Empower, Enhance, Enlighten, Eclipse and their awakened versions speeds up leveling. These rows add 20% quality first: half the experience, and the cost of 20 Gemcutter's Prisms taken off the profit.</li>
   <li><b>Weak</b>: poe.ninja's price rests on fewer than {{ min_samples }} listings, or was seen on fewer than {{ min_days }} of the last 7 days. Don't count on selling at it.</li>
   <li><b>Rare</b>: a level 1 copy costs over a divine and fewer than {{ rare_listings }} are for sale. You may not find enough to fill your off hand.</li>
+  <li><b>Vendor gems</b> are the ones a town vendor, Siosa or Lilly Roth sells, from the game's quest and vendor data.</li>
 </ul>
 {% endif %}
 {% endblock %}

@@ -67,11 +67,12 @@ th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
 .weak-row td { color: var(--muted); }
-.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; color: var(--text); }
 .tag.add { color: var(--good); }
 .tag.del { color: var(--bad); }
 .tag.weak { color: var(--warn-text); background: var(--warn-bg); border-color: transparent; }
-.notes { margin-top: 12px; padding-left: 18px; }
+.notes { margin-top: 16px; padding: 12px 16px 12px 34px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.notes li + li { margin-top: 4px; }
 pre { margin: 0; white-space: pre-wrap; }
 
 /* --- nav divine rate --- */
@@ -124,6 +125,13 @@ pre { margin: 0; white-space: pre-wrap; }
 .tt-mutated { color: #c87fe0; }
 .tt-prop b { color: #fff; font-weight: 400; }
 .tt-flavour { color: #af6025; font-style: italic; }
+/* gems: teal frame, like the game */
+.item-tooltip.gem { border-color: #1ba29b; max-width: 440px; }
+.gem .tt-header { background: linear-gradient(#0d3532, #08201e); border-color: #1ba29b; }
+.gem .tt-name { color: #1ba29b; }
+.gem .tt-sep { background: linear-gradient(90deg, transparent, #1ba29b, transparent); }
+.tt-desc { color: #1ba29b; }
+.tt-mod + .tt-mod { margin-top: 2px; }
 /* --- sortable tables --- */
 table.sortable th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
 table.sortable th[data-key]:hover { color: var(--text); }

@@ -14,7 +14,7 @@
     columns: 9,
     searchEl: $("search"),
     text: (g) => g.name,
-    visible: (g) => !$("hide-weak").checked || !g.weak,
+    visible: (g) => (!$("hide-weak").checked || !g.weak) && (!$("vendor").checked || g.vendor),
     values: (g) => ({ ...g, name: g.name.toLowerCase() }),
     row: (g) => `<tr class="${g.weak ? "weak-row" : ""}">
         <td>${Items.link(g.item)}</td><td class="nowrap">${tags(g)}</td>
@@ -33,7 +33,7 @@
     table.set(data.gems);
   }
 
-  $("hide-weak").addEventListener("change", table.render);
+  for (const id of ["hide-weak", "vendor"]) $(id).addEventListener("change", table.render);
   load();
   setInterval(load, 5 * 60 * 1000); // pick up new prices while the page is open
 })();
