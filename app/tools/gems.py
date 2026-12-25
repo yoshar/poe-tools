@@ -519,6 +519,7 @@ class LevelingRow:
     buy: float
     sell: float
     profit: float
+    roi: float | None
     buy_listings: int | None
     sell_listings: int | None
     unreliable: bool
@@ -555,6 +556,7 @@ def leveling(gems: dict[str, Gem], gcp: float | None) -> list[LevelingRow]:
                 buy=buy.chaos_value,
                 sell=sell.chaos,
                 profit=sell.chaos - buy.chaos_value,
+                roi=(sell.chaos - buy.chaos_value) / buy.chaos_value if buy.chaos_value else None,
                 buy_listings=buy.listing_count,
                 sell_listings=sell.listings,
                 unreliable=bool(warnings),
@@ -605,12 +607,22 @@ def _context(league: League, costs: Costs, currency: dict) -> dict:
 
 
 def market_for_league(session: Session, league: League, vaal_cost=None, lens_cost=None) -> dict:
-    """Every gem ranked by average profit, and every gem ranked by what leveling it adds."""
+    """Every gem ranked by average corruption profit."""
     rules, gems, currency = _load(session, league)
     costs = _costs(currency, vaal_cost, lens_cost)
     evs = [ev for g in gems.values() if (ev := evaluate(g, costs, rules)) is not None]
     evs.sort(key=lambda e: -e.single.profit)
-    return {**_context(league, costs, currency), "gems": evs, "leveling": leveling(gems, costs.gcp)}
+    return {**_context(league, costs, currency), "gems": evs}
+
+
+def leveling_for_league(session: Session, league: League) -> dict:
+    """Every gem ranked by what leveling it from 1 to max adds."""
+    _, gems, currency = _load(session, league)
+    return {
+        "league": league.name,
+        "prices_updated_at": league.prices_updated_at.isoformat() if league.prices_updated_at else None,
+        "gems": leveling(gems, currency.get("Gemcutter's Prism")),
+    }
 
 
 def gem_for_league(

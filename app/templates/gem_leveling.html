@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Gem Leveling · PoE Tools{% endblock %}
+{% block content %}
+<h1>Gem Leveling</h1>
+
+{% if not league %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<div class="controls">
+  <label for="search">Search <input type="search" id="search" placeholder="Gem…" autocomplete="off"></label>
+  <label class="check"><input type="checkbox" id="show-weak"> Show gems with unreliable prices</label>
+</div>
+<p class="small muted" id="summary">Loading prices…</p>
+<div class="table-wrap">
+<table id="leveling" class="sortable">
+  <thead><tr>
+    <th data-key="name">Gem</th><th data-key="max_level" class="num">Max level</th>
+    <th data-key="buy" class="num">Level 1 price</th><th data-key="sell" class="num">Max level price</th>
+    <th data-key="profit" class="num">Profit</th>
+    <th data-key="roi" class="num" title="Profit divided by the level 1 price">ROI</th>
+    <th data-key="sell_listings" class="num" title="Max level gems listed">Listings</th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<ul class="notes small muted">
+  <li>Buy at level 1, level it in your off hand, sell at max level. Both prices are for uncorrupted gems without quality.</li>
+  <li>Gems only listed at 20% quality have the cost of 20 Gemcutter's Prisms taken off, unless their quality only adds experience.</li>
+  <li>Some gems need far more experience than others, such as exceptional and awakened gems. That isn't counted here.</li>
+  <li>A price is unreliable with fewer than {{ thresholds.low_listings }} listings.</li>
+</ul>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('gem_table.js') }}"></script>
+<script src="{{ static_url('gem_leveling.js') }}"></script>{% endblock %}

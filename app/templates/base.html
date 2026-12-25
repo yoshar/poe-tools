@@ -10,11 +10,15 @@
   {% set lg = nav_league() %}
   <header class="topbar">
     <a class="brand" href="/">PoE Tools</a>
-    <nav>
-      <a href="/tools/garish-power">Garish Power</a>
-      <a href="/tools/t0-uniques">T0 Uniques</a>
-      <a href="/tools/gem-corruption">Gem Corruption</a>
-      {% if is_admin(request) %}<a href="/admin">Admin</a>{% endif %}
+    {% macro tab(path, name) %}
+      <a href="{{ path }}"{% if request.url.path.startswith(path) %} class="active" aria-current="page"{% endif %}>{{ name }}</a>
+    {%- endmacro %}
+    <nav class="tabs" aria-label="Tools">
+      {{ tab("/tools/garish-power", "Garish Power") }}
+      {{ tab("/tools/t0-uniques", "T0 Uniques") }}
+      {{ tab("/tools/gem-corruption", "Gem Corruption") }}
+      {{ tab("/tools/gem-leveling", "Gem Leveling") }}
+      {% if is_admin(request) %}{{ tab("/admin", "Admin") }}{% endif %}
     </nav>
     <div class="nav-right">
       {% if lg %}<span class="league-name">{{ lg.name }}</span>{% endif %}

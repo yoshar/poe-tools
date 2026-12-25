@@ -94,7 +94,7 @@ def test_eclipse_quality_is_only_xp(client):
     assert [(o["level"], o["chance"], o["chaos"]) for o in g["outcomes"]] == [
         ("4", 0.125, 78000), ("3", 0.75, 6000), ("2", 0.125, None)
     ]
-    levels = {r["name"]: r for r in client.get("/api/tools/gem-corruption").json()["leveling"]}
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
     assert levels["Eclipse Support"]["sell"] == 13000
 
 
@@ -134,7 +134,7 @@ def test_vaal_versions_and_supports(client):
 def test_better_copies_cap_prices(client):
     g = gem(client, "Arc")
     assert pick(g["outcomes"], "20", "20%", "Arc")["chaos"] == 30  # not 50
-    levels = {r["name"]: r for r in client.get("/api/tools/gem-corruption").json()["leveling"]}
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
     assert levels["Arc"]["sell"] == 30  # a 20/0 listed at 90 next to a 20/20 at 30
     assert levels["Vaal Sacrifice Support"]["sell"] == 90  # 3/20 less 20 Gemcutter's Prisms
 
@@ -185,8 +185,9 @@ def test_market_and_leveling(client):
     assert [g["single"]["profit"] for g in data["gems"]] == sorted((g["single"]["profit"] for g in data["gems"]), reverse=True)
     assert gems["Awakened Empower Support"]["gamble"] and gems["Awakened Empower Support"]["unreliable"]
     assert not gems["Empower Support"]["gamble"]
-    levels = {r["name"]: r for r in data["leveling"]}
-    assert levels["Grace"]["profit"] == 9 and levels["Empower Support"]["profit"] == 70
+    levels = {r["name"]: r for r in client.get("/api/tools/gem-leveling").json()["gems"]}
+    assert levels["Grace"]["profit"] == 9 and levels["Grace"]["roi"] == 9
+    assert levels["Empower Support"]["profit"] == 70
     assert levels["Awakened Empower Support"]["max_level"] == 4 and levels["Awakened Empower Support"]["unreliable"]
 
 
@@ -211,5 +212,10 @@ def test_gem_prices_keep_no_history(client, session):
 
 def test_page_renders(client):
     r = client.get("/tools/gem-corruption")
-    assert r.status_code == 200 and "What to corrupt" in r.text and "What to level" in r.text
-    assert "/tools/gem-corruption" in client.get("/").text
+    assert r.status_code == 200 and "What to corrupt" in r.text
+    r = client.get("/tools/gem-leveling")
+    assert r.status_code == 200 and 'id="leveling"' in r.text
+    assert 'href="/tools/gem-leveling" class="active" aria-current="page"' in r.text
+    assert r.text.count('class="active"') == 1
+    home = client.get("/").text
+    assert "/tools/gem-corruption" in home and "/tools/gem-leveling" in home and 'class="active"' not in home

@@ -27,7 +27,12 @@ TOOLS = [
     {
         "slug": "gem-corruption",
         "name": "Gem Corruption",
-        "summary": "Which gems are worth corrupting, and which to level.",
+        "summary": "Which gems are worth corrupting.",
+    },
+    {
+        "slug": "gem-leveling",
+        "name": "Gem Leveling",
+        "summary": "Which gems to level in your off hand.",
     },
 ]
 
@@ -142,7 +147,7 @@ def _gem_costs(vaal_cost: str | None = None, lens_cost: str | None = None) -> di
 
 @router.get("/api/tools/gem-corruption")
 def api_gems(costs: dict = Depends(_gem_costs), session: Session = Depends(get_session)):
-    """Every gem's corruption profit, and what leveling each one adds."""
+    """Every gem's corruption profit."""
     league = current_league(session)
     if league is None:
         raise HTTPException(503, "No league data yet")
@@ -177,4 +182,22 @@ def gems_page(request: Request, session: Session = Depends(get_session)):
             "rules": gems.rules_for(current_patch(session)),
             "thresholds": {"low_listings": settings.low_listing_threshold},
         },
+    )
+
+
+@router.get("/api/tools/gem-leveling")
+def api_gem_leveling(session: Session = Depends(get_session)):
+    """What leveling each gem from 1 to max adds."""
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    return gems.leveling_for_league(session, league)
+
+
+@router.get("/tools/gem-leveling", response_class=HTMLResponse)
+def gem_leveling_page(request: Request, session: Session = Depends(get_session)):
+    return templates.TemplateResponse(
+        request,
+        "gem_leveling.html",
+        {"league": current_league(session), "thresholds": {"low_listings": settings.low_listing_threshold}},
     )

@@ -14,8 +14,8 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   foil lines); variants such as Mageblood's flask count get one row each.
 - **Gem Corruption**: the average profit of hitting a max-level gem with a Vaal Orb, and then with a Lapidary Lens
   (Doryani's Institute), for every gem poe.ninja lists. Ranks what is worth corrupting, shows every result with its
-  chance and price for one gem, and ranks which gems gain the most from level 1 to max. The odds are game data you
-  maintain per patch in `/admin`.
+  chance and price for one gem. The odds are game data you maintain per patch in `/admin`.
+- **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, with ROI.
 
 ## How it works
 

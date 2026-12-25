@@ -61,24 +61,6 @@
   </div>
 </section>
 
-<section>
-  <h2>What to level</h2>
-  <div class="controls">
-    <label for="level-search">Search <input type="search" id="level-search" placeholder="Gem…" autocomplete="off"></label>
-    <label class="check"><input type="checkbox" id="level-weak"> Show gems with unreliable prices</label>
-  </div>
-  <div class="table-wrap">
-  <table id="leveling" class="sortable">
-    <thead><tr>
-      <th data-key="name">Gem</th><th data-key="max_level" class="num">Max level</th>
-      <th data-key="buy" class="num">Level 1</th><th data-key="sell" class="num">Max level price</th>
-      <th data-key="profit" class="num">Gain</th><th data-key="sell_listings" class="num">Listings</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-  </div>
-</section>
-
 <ul class="notes small muted">
   <li>"Looking for" lists the results that sell for more than they cost, with their price and chance.
     21/20 means level 21 with 20% quality.
@@ -96,8 +78,8 @@
   <li>Gem cost is the cheaper of buying it at 20% quality, or buying it without quality and adding 20 Gemcutter's Prisms.</li>
   <li>"Tries" is roughly how many gems you need to corrupt for a 5 in 6 chance of being ahead.</li>
   <li>A price is unreliable with fewer than {{ thresholds.low_listings }} listings. Gems are hidden when their own price is unreliable or over a quarter of their value is.</li>
-  <li>"What to level" compares gems without quality or corruption. It doesn't account for some gems needing far more experience, such as awakened gems.</li>
 </ul>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('gems.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('gem_table.js') }}"></script>
+<script src="{{ static_url('gems.js') }}"></script>{% endblock %}
