@@ -43,6 +43,7 @@ CHANGED_SIGMA = 4
 ASSUMED_WEIGHTS = {"Damnation": 1.0}
 # People gamble on cards for these, so the cards sell for more than the reward is worth. They keep their market price.
 GAMBLED_REWARDS = {"Mirror of Kalandra", "Mirror Shard"}
+FEW_TRADED = 10  # a reward currency with fewer units traded than this gets a warning; the card still counts
 FEW_SEEN = 30  # fewer sightings than this leaves the weight off by 25% or more either way
 
 
@@ -134,6 +135,17 @@ def currency_reward(info: DivCard | None, currency: dict[str, ItemPrice]) -> tup
     return int((m[1] or "1").replace(",", "")), price
 
 
+def currency_warning(orb: ItemPrice) -> str | None:
+    """Weak-price warning for a reward. An expensive currency can pass the chaos limit on a handful of trades."""
+    if orb.volume_chaos is None:
+        return None
+    if orb.volume_chaos < settings.low_exchange_volume_chaos:
+        return f"Only {orb.volume_chaos:,.0f}c of {orb.name} traded, so its price is unreliable"
+    if orb.volume_chaos < FEW_TRADED * orb.chaos_value:
+        return f"Fewer than {FEW_TRADED} {orb.name} traded, so its price is unreliable"
+    return None
+
+
 def rate_card(
     name: str, info: DivCard | None, price: ItemPrice | None, weight: Weight | None, min_price: float, skip_weak: bool,
     currency: dict[str, ItemPrice],
@@ -161,8 +173,9 @@ def rate_card(
         return row
     if reward is not None:
         thin = False
-        if orb.volume_chaos is not None and orb.volume_chaos < settings.low_exchange_volume_chaos:
-            row.warnings.append(f"Only {orb.volume_chaos:,.0f}c of {orb.name} traded, so its price is unreliable")
+        warning = currency_warning(orb)
+        if warning:
+            row.warnings.append(warning)
     else:
         thin = price.volume_chaos is not None and price.volume_chaos < settings.low_card_volume_chaos
     if thin:

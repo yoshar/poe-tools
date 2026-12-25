@@ -172,7 +172,8 @@ def price_row(name, chaos, volume=1e6):
 
 
 CURRENCY = {p.name: p for p in [price_row("Divine Orb", 150), price_row("Vaal Orb", 14), price_row("Mirror of Kalandra", 90000),
-                                price_row("Mirror Shard", 4500), price_row("Tainted Orb", 60, volume=20)]}
+                                price_row("Mirror Shard", 4500), price_row("Tainted Orb", 60, volume=20),
+                                price_row("Reflecting Mist", 3200, volume=19500)]}
 
 
 def rate(stack, reward, market=None, volume=1e6):
@@ -188,6 +189,8 @@ def test_currency_cards_are_worth_what_they_give():
     assert rate(7, "3x Vaal Orb").price == pytest.approx(6)  # also without a price of its own
     assert rate(3, "Divine Orb").price == 50
     assert "Tainted Orb traded" in rate(1, "Tainted Orb").warnings[0]
+    lake = rate(8, "Reflecting Mist", market=205)  # expensive, so few trades add up to a lot of chaos
+    assert lake.price == 400 and lake.status == "counted" and "Fewer than 10 Reflecting Mist traded" in lake.warnings[0]
 
 
 @pytest.mark.parametrize("reward", ["Mirror of Kalandra", "3x Mirror Shard", "5x Currency", "Divine Orb\nCorrupted", ""])
