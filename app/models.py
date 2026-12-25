@@ -117,6 +117,11 @@ class Patch(Base):
     t0_uniques: Mapped[list["T0Unique"]] = relationship(
         back_populates="patch", cascade="all, delete-orphan", order_by="T0Unique.name"
     )
+    kingsmarch_rewards: Mapped[list["KingsmarchReward"]] = relationship(
+        back_populates="patch",
+        cascade="all, delete-orphan",
+        order_by="[KingsmarchReward.port, KingsmarchReward.weight.desc(), KingsmarchReward.name]",
+    )
 
 
 class GarishOutcome(Base):
@@ -147,3 +152,23 @@ class T0Unique(Base):
     note: Mapped[str] = mapped_column(String(500), default="")
 
     patch: Mapped[Patch] = relationship(back_populates="t0_uniques")
+
+
+class KingsmarchReward(Base):
+    """One runegraft or tattoo a Kingsmarch port can give, with its relative drop weight in that port's pool.
+
+    Items that several ports give (Runegraft of the Fortress, Gemcraft, the Angler) have one row per port.
+    """
+
+    __tablename__ = "kingsmarch_rewards"
+    __table_args__ = (UniqueConstraint("patch_id", "port", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    patch_id: Mapped[int] = mapped_column(ForeignKey("patches.id", ondelete="CASCADE"))
+    port: Mapped[str] = mapped_column(String(50))  # e.g. "Pondium"
+    name: Mapped[str] = mapped_column(String(255))  # exactly as on poe.ninja
+    weight: Mapped[float] = mapped_column(Float, default=1.0)
+    effect: Mapped[str] = mapped_column(Text, default="")  # what it does, for the tooltip; lines split by \n
+    note: Mapped[str] = mapped_column(String(500), default="")  # e.g. "weight is a guess"
+
+    patch: Mapped[Patch] = relationship(back_populates="kingsmarch_rewards")

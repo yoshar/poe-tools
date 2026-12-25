@@ -12,12 +12,19 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
   game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
   foil lines); variants such as Mageblood's flask count get one row each.
+- **Kingsmarch Shipping**: which port to ship to for a given shipment value, priced from poe.ninja's Tattoo and
+  Runegraft exchange. Runegraft/tattoo count depends only on raw shipment value (about 1 runegraft per 400k, max 100;
+  1 tattoo per 100k, max 40), so the page compares each port's expected, typical (median of simulated shipments) and
+  good-day value, then shows each port's pool (drop chance, price, share of value), its crop gear and quota uniques,
+  and a table of what every crop, ore and bar gets you at every port. The port pools and drop weights are game data
+  kept per patch in `/admin` (from the PoE Wiki's Runegraft and Tattoo pages); the port, crop and ore tables live in
+  `app/tools/kingsmarch.py`.
 
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
-  and the Unique Weapon, Armour, Accessory, Flask and Jewel overviews. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  the Unique Weapon, Armour, Accessory, Flask and Jewel overviews, and the Tattoo and Runegraft exchange. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
   Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
 - **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
   follows: if you already made a patch with the new league's name (for example from the patch notes before
@@ -25,7 +32,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
   day).
-- **Game data you maintain** (Garish Power outcomes and the T0 unique list now, scry map pools next) is grouped into **patches**. At the
+- **Game data you maintain** (Garish Power outcomes, the T0 unique list and the Kingsmarch port pools now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
@@ -88,6 +95,7 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `LOW_LISTING_THRESHOLD` | 10 | Fewer listings than this marks a price as weak |
 | `PRICE_FLOOR_CHAOS` | 1 | Prices at or below this are flagged as at the floor |
 | `LOW_CARD_VOLUME_CHAOS` | 500 | Card trade volume below this flags the ninja card price |
+| `LOW_EXCHANGE_VOLUME_CHAOS` | 1000 | Daily trade volume below this flags a tattoo or runegraft price |
 | `HISTORY_FULL_DAYS` | 7 | Days of hourly price history to keep before thinning to daily |
 
 ## Deploy on Railway

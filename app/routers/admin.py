@@ -11,10 +11,11 @@ from sqlalchemy.orm import Session
 from ..auth import check_password, require_admin
 from ..db import get_session
 from ..ingest import run_fetch
-from ..models import FetchLog, GarishOutcome, League, Patch, T0Unique
-from ..patches import copy_patch, current_patch, garish_diff, set_current, t0_diff
+from ..models import FetchLog, GarishOutcome, KingsmarchReward, League, Patch, T0Unique
+from ..patches import copy_patch, current_patch, garish_diff, kingsmarch_diff, set_current, t0_diff
 from ..ninja import NinjaClient
 from ..templating import templates
+from ..tools.kingsmarch import PORT_NAMES
 
 router = APIRouter(prefix="/admin")
 
@@ -100,6 +101,8 @@ def patch_page(request: Request, patch_id: int, session: Session = Depends(get_s
             "previous": previous,
             "diff": garish_diff(patch, previous),
             "t0_diff": t0_diff(patch, previous),
+            "km_diff": kingsmarch_diff(patch, previous),
+            "km_ports": PORT_NAMES,
         },
     )
 
@@ -208,3 +211,119 @@ def remove_t0(patch_id: int, unique_id: int, session: Session = Depends(get_sess
         session.delete(u)
         session.commit()
     return _back(f"/admin/patches/{patch_id}#t0")
+
+
+# ---------------------------------------------------------------- Kingsmarch port pools
+
+KM_COLUMNS = ["port", "name", "weight", "effect", "note"]
+
+
+def _weight(raw: str) -> float:
+    try:
+        w = float(raw)
+    except ValueError:
+        raise HTTPException(400, "weight must be a number")
+    if w < 0:
+        raise HTTPException(400, "weight must not be negative")
+    return w
+
+
+def _port(raw: str) -> str:
+    port = raw.strip()
+    if port not in PORT_NAMES:
+        raise HTTPException(400, f"port must be one of {', '.join(PORT_NAMES)}")
+    return port
+
+
+@router.post("/patches/{patch_id}/kingsmarch", dependencies=[Depends(require_admin)])
+def add_reward(
+    patch_id: int,
+    port: str = Form(...),
+    name: str = Form(...),
+    weight: str = Form(...),
+    effect: str = Form(""),
+    note: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    patch = _get_patch(session, patch_id)
+    port, name = _port(port), name.strip()
+    if name and (port, name) not in {(r.port, r.name) for r in patch.kingsmarch_rewards}:
+        patch.kingsmarch_rewards.append(
+            KingsmarchReward(port=port, name=name, weight=_weight(weight), effect=effect.strip(), note=note.strip())
+        )
+        session.commit()
+    return _back(f"/admin/patches/{patch_id}#kingsmarch")
+
+
+def _get_reward(session: Session, patch_id: int, reward_id: int) -> KingsmarchReward:
+    r = session.get(KingsmarchReward, reward_id)
+    if r is None or r.patch_id != patch_id:
+        raise HTTPException(404, "No such reward")
+    return r
+
+
+@router.post("/patches/{patch_id}/kingsmarch/{reward_id}", dependencies=[Depends(require_admin)])
+def update_reward(
+    patch_id: int, reward_id: int, weight: str = Form(...), note: str = Form(""), session: Session = Depends(get_session)
+):
+    r = _get_reward(session, patch_id, reward_id)
+    r.weight = _weight(weight)
+    r.note = note.strip()
+    session.commit()
+    return _back(f"/admin/patches/{patch_id}#km-{r.port.replace(' ', '-')}")
+
+
+@router.post("/patches/{patch_id}/kingsmarch/{reward_id}/delete", dependencies=[Depends(require_admin)])
+def remove_reward(patch_id: int, reward_id: int, session: Session = Depends(get_session)):
+    r = _get_reward(session, patch_id, reward_id)
+    session.delete(r)
+    session.commit()
+    return _back(f"/admin/patches/{patch_id}#kingsmarch")
+
+
+@router.get("/patches/{patch_id}/kingsmarch.csv", dependencies=[Depends(require_admin)])
+def export_rewards(patch_id: int, session: Session = Depends(get_session)):
+    patch = _get_patch(session, patch_id)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(KM_COLUMNS)
+    for r in patch.kingsmarch_rewards:
+        w.writerow([r.port, r.name, f"{r.weight:g}", r.effect, r.note])
+    return Response(
+        buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="kingsmarch-{patch.name}.csv"'},
+    )
+
+
+@router.post("/patches/{patch_id}/kingsmarch.csv", dependencies=[Depends(require_admin)])
+async def import_rewards(patch_id: int, file: UploadFile, session: Session = Depends(get_session)):
+    """Replace the patch's port pools with the uploaded CSV (columns: port, name, weight, effect, note)."""
+    patch = _get_patch(session, patch_id)
+    text = (await file.read()).decode("utf-8-sig")
+    rows = list(csv.DictReader(io.StringIO(text)))
+    if not rows or not {"port", "name", "weight"} <= set(rows[0]):
+        raise HTTPException(400, "CSV needs a header row with port, name and weight columns (effect and note optional)")
+    seen, rewards = set(), []
+    for r in rows:
+        name = (r.get("name") or "").strip()
+        if not name:
+            continue
+        port = _port(r.get("port") or "")
+        if (port, name) in seen:
+            continue
+        seen.add((port, name))
+        rewards.append(
+            KingsmarchReward(
+                port=port,
+                name=name,
+                weight=_weight((r.get("weight") or "").strip()),
+                effect=(r.get("effect") or "").strip(),
+                note=(r.get("note") or "").strip(),
+            )
+        )
+    patch.kingsmarch_rewards.clear()
+    session.flush()
+    patch.kingsmarch_rewards.extend(rewards)
+    session.commit()
+    return _back(f"/admin/patches/{patch_id}#kingsmarch")

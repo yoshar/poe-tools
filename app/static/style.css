@@ -126,3 +126,86 @@ table.sortable th.sorted[data-dir="asc"]::after { content: "▲"; opacity: 0.8; 
 table.sortable th.sorted[data-dir="desc"]::after { content: "▼"; opacity: 0.8; }
 .note-mark { color: var(--muted); cursor: help; font-size: 13px; }
 input[type="search"] { min-width: min(100%, 320px); }
+
+/* --- Kingsmarch shipping --- */
+:root { --km-rest: #e0962e; --km-top: #8a4c0c; --km-range: #1d1b18; --km-sel: rgba(154, 91, 19, 0.08); }
+@media (prefers-color-scheme: dark) {
+  :root { --km-rest: #9a5a14; --km-top: #d08a2e; --km-range: #ece6da; --km-sel: rgba(224, 164, 88, 0.10); }
+}
+.km-controls { align-items: center; }
+.km-controls input#value { width: 150px; font-variant-numeric: tabular-nums; }
+.km-presets { display: flex; gap: 6px; align-self: end; }
+.km-presets button.active, .km-tabrow button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .km-presets button.active, .km-tabrow button.active { color: #1a1206; } }
+.km-help { flex-basis: 100%; margin: 0; }
+.km-verdict { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; background: var(--panel); border: 1px solid var(--border);
+  border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+.km-verdict-main { flex: 1 1 220px; }
+.km-verdict-port { font-size: 28px; font-weight: 700; line-height: 1.2; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.km-verdict-port .muted { font-size: 14px; font-weight: 400; }
+.km-portlink { font-size: inherit; font-weight: inherit; padding: 0; }
+.km-stats { flex: 2 1 420px; margin: 0; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.km-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); margin: 4px 0 8px; }
+.km-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw-rest { background: var(--km-rest); }
+.sw-top { background: var(--km-top); }
+.sw-range { width: 22px; height: 2px; background: var(--km-range); display: inline-block; position: relative; }
+.sw-range::before, .sw-range::after { content: ""; position: absolute; top: -4px; width: 2px; height: 10px; background: var(--km-range); }
+.sw-range::before { left: 0; } .sw-range::after { right: 0; }
+.sw-mid { width: 8px; height: 8px; border-radius: 50%; background: var(--panel); border: 2px solid var(--km-range); display: inline-block; }
+.km-chart { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 4px 0; }
+.km-row { display: grid; grid-template-columns: 150px 1fr 80px; gap: 4px 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.km-row:last-child { border-bottom: none; }
+.km-row.selected { background: var(--km-sel); }
+.km-row-name { display: flex; flex-direction: column; align-items: flex-start; gap: 0; border: none; background: none; padding: 0; text-align: left; color: var(--text); }
+.km-row-name:hover b { color: var(--accent); text-decoration: underline; }
+.km-row.best .km-row-name b::after { content: " ★"; color: var(--accent); }
+.km-track { position: relative; height: 22px; }
+.km-bar { position: absolute; inset: 3px 0; display: flex; gap: 2px; }
+.km-bar .seg { height: 100%; min-width: 0; }
+.km-bar .seg:first-child { border-radius: 4px 0 0 4px; }
+.km-bar .seg:last-child { border-radius: 0 4px 4px 0; }
+.km-bar .seg[style*="width:0.00%"] { display: none; }
+.seg-rest { background: var(--km-rest); }
+.seg-top { background: var(--km-top); }
+.km-range { position: absolute; top: 10px; height: 2px; background: var(--km-range); opacity: 0.75; }
+.km-range::before, .km-range::after { content: ""; position: absolute; top: -4px; width: 2px; height: 10px; background: var(--km-range); }
+.km-range::before { left: 0; } .km-range::after { right: 0; }
+.km-mid { position: absolute; top: 6px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--panel); border: 2px solid var(--km-range); }
+.km-row-meta { color: var(--muted); margin-top: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.km-row-meta .item-icon { width: 20px; height: 20px; }
+.km-row-meta .item-link { gap: 4px; }
+.km-row-value { text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.km-numbers { margin: 8px 0; }
+.km-numbers summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.km-tabs { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0 12px; }
+.km-tabgroup { display: flex; flex-direction: column; gap: 4px; }
+.km-tabrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.km-panel h3 { margin: 16px 0 6px; font-size: 16px; }
+.km-side { font-size: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 24px; }
+.km-list { list-style: none; padding: 0; margin: 0; }
+.km-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+.km-list li .muted { text-align: right; }
+.km-right { margin-left: auto; font-variant-numeric: tabular-nums; }
+.km-effect { margin: 2px 0 0 36px; line-height: 1.3; }
+.km-barcell { position: relative; min-width: 96px; }
+.km-barcell > span:last-child { position: relative; }
+.minibar { position: absolute; right: 10px; top: 50%; height: 16px; margin-top: -8px; max-width: calc(100% - 20px);
+  background: var(--km-rest); opacity: 0.28; border-radius: 3px; }
+.minibar-value { background: var(--km-top); opacity: 0.25; }
+.km-matrix th, .km-matrix td { font-size: 14px; vertical-align: top; }
+.km-matrix thead th { color: var(--muted); }
+.km-matrix th.grp { text-align: center; border-left: 1px solid var(--border); }
+.km-matrix th[scope="row"] { font-weight: 600; color: var(--text); white-space: nowrap; }
+.km-matrix .sel { background: var(--km-sel); }
+.km-matrix thead th.sel .link { font-weight: 700; }
+.km-matrix tr.km-sub th { background: var(--bg); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.km-matrix .km-currency { text-align: center; vertical-align: middle; }
+.km-matrix button.link { padding: 0; font-size: inherit; }
+.km-rules li { margin: 4px 0; }
+@media (max-width: 720px) {
+  .km-row { grid-template-columns: 1fr auto; }
+  .km-row-plot { grid-column: 1 / -1; grid-row: 2; }
+  .km-effect { margin-left: 0; }
+}

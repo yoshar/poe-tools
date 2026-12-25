@@ -49,6 +49,10 @@ def fake_ninja_transport(jewels=None, cards=None, leagues=None, calls=None, curr
             return httpx.Response(200, json={"lines": []})
         if path.endswith("/exchange/current/overview") and t == "Currency":
             return httpx.Response(200, json=currency if currency is not None else fx.CURRENCY)
+        if path.endswith("/exchange/current/overview") and t == "Tattoo":
+            return httpx.Response(200, json=fx.TATTOOS)
+        if path.endswith("/exchange/current/overview") and t == "Runegraft":
+            return httpx.Response(200, json=fx.RUNEGRAFTS)
         if path.endswith("/exchange/current/overview") and t == "DivinationCard":
             return httpx.Response(200, json=cards if cards is not None else fx.DIVINATION_CARDS)
         return httpx.Response(404)
