@@ -14,7 +14,8 @@ import re
 import httpx
 
 from .config import settings
-from .tools.gems import GEM_DATA_FILE, START_QUALITY
+from .models import utcnow
+from .tools.gems import GEM_BUILT_FILE, GEM_DATA_FILE, START_QUALITY
 
 GEMS_URL = "https://repoe-fork.github.io/gems.min.json"
 VENDORS_URL = "https://raw.githubusercontent.com/HeartofPhos/exile-leveling/main/common/data/json/quests.json"
@@ -163,6 +164,7 @@ def main() -> None:
     lines = ",\n".join(f"  {json.dumps(name)}: {json.dumps(gem, ensure_ascii=False)}" for name, gem in gems.items())
     GEM_DATA_FILE.parent.mkdir(exist_ok=True)
     GEM_DATA_FILE.write_text("{\n" + lines + "\n}\n", encoding="utf-8")
+    GEM_BUILT_FILE.write_text(json.dumps({"built": utcnow().isoformat(timespec="seconds")}) + "\n", encoding="utf-8")
     print(f"Wrote {len(gems)} gems ({sold} from vendors) to {GEM_DATA_FILE}")
 
 

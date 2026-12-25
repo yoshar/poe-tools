@@ -19,9 +19,11 @@
       {{ tab("/tools/kingsmarch", "Kingsmarch") }}
       {{ tab("/tools/gem-corruption", "Gem Corruption") }}
       {{ tab("/tools/gem-leveling", "Gem Leveling") }}
-      {% if is_admin(request) %}{{ tab("/admin", "Admin") }}{% endif %}
+      {{ tab("/tools/scry", "Scry") }}
     </nav>
     <div class="nav-right">
+      {% set warning = nav_warning() %}
+      {% if warning %}<a class="tag weak" href="/refreshes" title="{{ warning }}">⚠ {{ warning }}</a>{% endif %}
       {% if lg %}<span class="league-name">{{ lg.name }}</span>{% endif %}
       <button type="button" id="divine-rate" class="rate-chip" title="Click to refresh from poe.ninja"
               data-rate="{{ lg.chaos_per_divine if lg and lg.chaos_per_divine else '' }}"
@@ -33,7 +35,7 @@
     </div>
   </header>
   <main>{% block content %}{% endblock %}</main>
-  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Gem data from <a href="https://repoe-fork.github.io/">RePoE</a>. Item links and lists from the <a href="https://www.poewiki.net">PoE Wiki</a>. Not affiliated with Grinding Gear Games.</footer>
+  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Gem data from <a href="https://repoe-fork.github.io/">RePoE</a>. Divination card drops from <a href="https://wraeclast.cards">wraeclast.cards</a> and <a href="https://poedb.tw">poedb</a>. Item links and lists from the <a href="https://www.poewiki.net">PoE Wiki</a>. <a href="/refreshes">When was this refreshed?</a> Not affiliated with Grinding Gear Games.</footer>
   <script src="{{ static_url('nav.js') }}"></script>
   <script src="{{ static_url('items.js') }}"></script>
   {% block scripts %}{% endblock %}

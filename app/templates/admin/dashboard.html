@@ -23,6 +23,8 @@
   <button type="submit">Start new patch from current</button>
 </form>
 
+<p><a href="/refreshes">When was everything refreshed, and what failed?</a></p>
+
 <h2>Leagues and prices</h2>
 <table>
   <thead><tr><th>League</th><th>Status</th><th class="num">Chaos per divine</th><th>Prices updated</th></tr></thead>
@@ -36,13 +38,21 @@
 </table>
 <form method="post" action="/admin/fetch-now"><button type="submit">Fetch poe.ninja now</button></form>
 
-<h2>Recent fetches</h2>
+{% macro log_table(entries) %}
 <table>
   <thead><tr><th>Started</th><th>OK</th><th>Details</th></tr></thead>
   <tbody>
-  {% for l in logs %}
+  {% for l in entries %}
     <tr><td>{{ l.started_at.strftime('%Y-%m-%d %H:%M UTC') }}</td><td>{{ 'yes' if l.ok else 'NO' }}</td><td><pre class="small">{{ l.message }}</pre></td></tr>
   {% endfor %}
   </tbody>
 </table>
+{% endmacro %}
+<h2>PoE Wiki</h2>
+<p class="muted">The Garish Power jewels, T0 uniques and Kingsmarch pools of the current patch are updated from the wiki every week. Only what changed on the wiki is applied, so your own edits stay. Shipment values and gem corruption odds are only compared.</p>
+<form method="post" action="/admin/wiki-now"><button type="submit">Update from the wiki now</button></form>
+{{ log_table(wiki_logs) }}
+
+<h2>Recent fetches</h2>
+{{ log_table(logs) }}
 {% endblock %}

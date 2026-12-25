@@ -17,6 +17,8 @@ from ..ninja import NinjaClient
 from ..templating import templates
 from ..tools.gems import rules_for
 from ..tools.kingsmarch import PORT_NAMES
+from ..wiki import WikiClient
+from ..wiki_sync import SOURCE as WIKI, run_sync
 
 router = APIRouter(prefix="/admin")
 
@@ -47,10 +49,12 @@ def logout(request: Request):
 @router.get("", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
 def dashboard(request: Request, session: Session = Depends(get_session)):
     patches = list(session.scalars(select(Patch).order_by(Patch.created_at.desc())))
-    logs = list(session.scalars(select(FetchLog).order_by(FetchLog.id.desc()).limit(10)))
+    recent = select(FetchLog).order_by(FetchLog.id.desc())
+    logs = list(session.scalars(recent.where(FetchLog.source == "poe.ninja").limit(10)))
+    wiki_logs = list(session.scalars(recent.where(FetchLog.source == WIKI).limit(5)))
     leagues = list(session.scalars(select(League).order_by(League.active.desc(), League.sort_order)))
     return templates.TemplateResponse(
-        request, "admin/dashboard.html", {"patches": patches, "logs": logs, "leagues": leagues}
+        request, "admin/dashboard.html", {"patches": patches, "logs": logs, "wiki_logs": wiki_logs, "leagues": leagues}
     )
 
 
@@ -59,6 +63,16 @@ def fetch_now(session: Session = Depends(get_session)):
     client = NinjaClient()
     try:
         run_fetch(session, client)
+    finally:
+        client.close()
+    return _back("/admin")
+
+
+@router.post("/wiki-now", dependencies=[Depends(require_admin)])
+def wiki_now(session: Session = Depends(get_session)):
+    client = WikiClient()
+    try:
+        run_sync(session, client)
     finally:
         client.close()
     return _back("/admin")

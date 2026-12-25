@@ -3,7 +3,7 @@
 Two kinds of data live here:
 
 * Market data from poe.ninja (leagues, current prices, price history). Fetched on a schedule.
-* Game data that is maintained by hand (Garish Power outcomes now; scry map pools later).
+* Game data that is maintained by hand (Garish Power outcomes, scry map pools and so on).
   Game data is grouped by Patch, so each league's changes from the patch notes are a new Patch
   copied from the previous one, and older patches stay untouched.
 """
@@ -97,6 +97,7 @@ class FetchLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="poe.ninja", server_default="poe.ninja")  # or "wiki", "poedb", "wraeclast.cards"
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     message: Mapped[str] = mapped_column(Text, default="")
 
@@ -116,6 +117,8 @@ class Patch(Base):
     copied_from_id: Mapped[int | None] = mapped_column(ForeignKey("patches.id"), nullable=True)
     # Gem corruption odds and special gems; null uses the defaults (see app/tools/gems.py DEFAULT_RULES).
     gem_rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # What the PoE Wiki said at the last sync, per list, so the next one can tell its changes from edits made by hand.
+    wiki_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     garish_outcomes: Mapped[list["GarishOutcome"]] = relationship(
@@ -128,6 +131,9 @@ class Patch(Base):
         back_populates="patch",
         cascade="all, delete-orphan",
         order_by="[KingsmarchReward.port, KingsmarchReward.weight.desc(), KingsmarchReward.name]",
+    )
+    scry_maps: Mapped[list["ScryMap"]] = relationship(
+        back_populates="patch", cascade="all, delete-orphan", order_by="ScryMap.name"
     )
 
 
@@ -179,3 +185,52 @@ class KingsmarchReward(Base):
     note: Mapped[str] = mapped_column(String(500), default="")  # e.g. "weight is a guess"
 
     patch: Mapped[Patch] = relationship(back_populates="kingsmarch_rewards")
+
+
+class ScryMap(Base):
+    """A map and the divination cards that drop there, from poedb and editable by hand.
+
+    `source` is what poedb last said about the map. A weekly sync only touches a map when poedb's answer has changed
+    since then, so hand edits stay until poedb has something new. Maps added by hand have no source.
+    """
+
+    __tablename__ = "scry_maps"
+    __table_args__ = (UniqueConstraint("patch_id", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    patch_id: Mapped[int] = mapped_column(ForeignKey("patches.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(50), default="map")  # see KINDS in app/scry_sources.py
+    scryable: Mapped[bool] = mapped_column(Boolean, default=True)
+    removed: Mapped[bool] = mapped_column(Boolean, default=False)  # taken out by hand; kept so a sync doesn't re-add it
+    cards: Mapped[list] = mapped_column(JSON, default=list)  # card names
+    source: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # {"kind", "scryable", "cards"}
+
+    patch: Mapped[Patch] = relationship(back_populates="scry_maps")
+
+
+# ------------------------------------------------- divination card reference data
+
+
+class DivCard(Base):
+    """Stack size and reward of a divination card, from poedb, for tooltips."""
+
+    __tablename__ = "div_cards"
+
+    name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    stack_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reward: Mapped[str] = mapped_column(Text, default="")
+    disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class DropLeague(Base):
+    """One league of wraeclast.cards' stacked deck data."""
+
+    __tablename__ = "drop_leagues"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    historical: Mapped[bool] = mapped_column(Boolean, default=True)  # false while the league is running
+    observed_total: Mapped[int] = mapped_column(Integer)
+    generated_at: Mapped[str] = mapped_column(String(50))  # as published, to see whether it changed
+    counts: Mapped[dict] = mapped_column(JSON)  # card name -> times seen

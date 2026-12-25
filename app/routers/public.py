@@ -8,8 +8,9 @@ from ..ingest import current_league, refresh_currency
 from ..models import League
 from ..ninja import NinjaClient
 from ..patches import current_patch
+from ..refreshes import checks_in, statuses
 from ..templating import templates
-from ..tools import garish, gems, kingsmarch, t0
+from ..tools import garish, gems, kingsmarch, scry, t0
 
 router = APIRouter()
 
@@ -39,6 +40,11 @@ TOOLS = [
         "name": "Gem Leveling",
         "summary": "Which gems to level in your off hand.",
     },
+    {
+        "slug": "scry",
+        "name": "Best Map to Scry",
+        "summary": "Which map's divination cards are worth the most.",
+    },
 ]
 
 
@@ -67,6 +73,17 @@ def _rate_json(league: League | None) -> dict:
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {"tools": TOOLS})
+
+
+@router.get("/refreshes", response_class=HTMLResponse)
+def refreshes_page(request: Request, session: Session = Depends(get_session)):
+    """Whether each outside source was refreshed when it should have been."""
+    return templates.TemplateResponse(
+        request,
+        "refreshes.html",
+        {"statuses": statuses(session), "checks_in": checks_in, "patch": current_patch(session),
+         "scheduler_on": settings.run_scheduler},
+    )
 
 
 @router.get("/healthz")
@@ -206,6 +223,30 @@ def gem_leveling_page(request: Request, session: Session = Depends(get_session))
         "gem_leveling.html",
         {"league": current_league(session), "min_samples": gems.MIN_SAMPLES, "min_days": gems.MIN_DAYS_PRICED,
          "rare_listings": gems.RARE_LISTINGS},
+    )
+
+
+@router.get("/api/tools/scry")
+def api_scry(
+    min_price: str | None = Query(None, description="Ignore cards cheaper than this (chaos)"),
+    skip_weak: bool = Query(True, description="Leave out cards with little trade behind their price"),
+    session: Session = Depends(get_session),
+):
+    """Every map that can be scried, best first, with the cards that drop there."""
+    league = current_league(session)
+    if league is None:
+        raise HTTPException(503, "No league data yet")
+    cutoff = _parse_price(min_price, "min_price")
+    return scry.evaluate_for_league(session, league, scry.DEFAULT_MIN_PRICE if cutoff is None else cutoff, skip_weak)
+
+
+@router.get("/tools/scry", response_class=HTMLResponse)
+def scry_page(request: Request, session: Session = Depends(get_session)):
+    return templates.TemplateResponse(
+        request,
+        "scry.html",
+        {"league": current_league(session), "min_price": scry.DEFAULT_MIN_PRICE, "few_seen": scry.FEW_SEEN, "assumed": scry.ASSUMED_WEIGHTS,
+         "low_volume": f"{settings.low_card_volume_chaos:,.0f}"},
     )
 
 

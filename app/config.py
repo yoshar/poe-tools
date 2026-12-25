@@ -27,7 +27,10 @@ class Settings:
     admin_password: str | None
     ninja_base_url: str
     ninja_user_agent: str
+    source_user_agent: str  # poedb and wraeclast.cards
     fetch_interval_minutes: int
+    wiki_base_url: str
+    wiki_interval_days: float
     run_scheduler: bool
     # Price-quality thresholds for warnings.
     low_listing_threshold: int
@@ -47,7 +50,12 @@ def load_settings() -> Settings:
         ninja_user_agent=os.environ.get(
             "NINJA_USER_AGENT", "poe-tools/0.1 (personal Path of Exile analysis site)"
         ),
+        source_user_agent=os.environ.get(
+            "SOURCE_USER_AGENT", "poe-tools/0.1 (personal Path of Exile analysis site)"
+        ),
         fetch_interval_minutes=int(os.environ.get("FETCH_INTERVAL_MINUTES", "30")),
+        wiki_base_url=os.environ.get("WIKI_BASE_URL", "https://www.poewiki.net"),
+        wiki_interval_days=float(os.environ.get("WIKI_INTERVAL_DAYS", "7")),
         run_scheduler=_bool("RUN_SCHEDULER", True),
         low_listing_threshold=int(os.environ.get("LOW_LISTING_THRESHOLD", "10")),
         price_floor_chaos=float(os.environ.get("PRICE_FLOOR_CHAOS", "1")),

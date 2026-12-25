@@ -10,7 +10,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **T0 Uniques**: the current price of every tier 0 unique (the rarest drop tier), in divines and chaos, with
   search and sortable columns. The list of T0s comes from the PoE Wiki's
   [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
-  game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
+  updated from it every week. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
   foil lines); variants such as Mageblood's flask count get one row each.
 - **Kingsmarch Shipping**: which port to ship to for a given shipment value, priced from poe.ninja's Tattoo and
   Runegraft exchange. Runegraft/tattoo count depends only on raw shipment value (about 1 runegraft per 400k, max 100;
@@ -25,6 +25,23 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, per 100 million
   experience. Marks weak markets (few observations behind the price) apart from gems that are just rare, and can show
   only gems that vendors sell.
+- **Best Map to Scry**: which map's divination cards are worth the most to put on another map with a Scrying Orb.
+  Ranks normal Atlas maps by drop weight x price of their own cards, with a price cutoff. Drop weights come from the
+  stacked deck data of [wraeclast.cards](https://wraeclast.cards)
+  ([Navali Creations](https://github.com/navali-creations/wraeclast-cards)), all leagues added together; a card that was
+  clearly reweighted or disabled in the running league uses only that league. Boss-tagged cards have no stacked
+  deck data and are left out, except Damnation at an assumed weight of 1 (`ASSUMED_WEIGHTS`). Cards that give a
+  fixed amount of a currency are priced from that currency, except mirrors and mirror shards. Card pictures come
+  from the game's image server (`app/card_art.py`). Maps and their cards come from
+  [poedb](https://poedb.tw/us/Divination_Cards#Areas) and can be edited in `/admin`.
+
+## Documents
+
+- [League start checklist](docs/league-start.md): what to run through when a new league starts.
+- [Data sources](docs/data-sources.md): every source, what it feeds, and which data is weak.
+
+Whether each refresh happened is on the site's **/refreshes** page. When one fails, is late, or finds something for you
+to check, a warning shows in the header of every page.
 
 ## How it works
 
@@ -40,10 +57,19 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
   day; gems are left out because there are thousands of lines).
 - **Game data you maintain** (Garish Power outcomes, the T0 unique list, the Kingsmarch port pools and the gem
-  corruption odds now, scry map pools next) is grouped into **patches**. At the
+  corruption odds and the scry maps) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
+- **PoE Wiki data** comes through its [data query API](https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API)
+  (`app/wiki.py`). Once a week, the current patch's Garish Power jewels, T0 uniques and Kingsmarch pools are updated with
+  whatever changed on the wiki. Anything you edited, added or removed in `/admin` stays as you left it. The Kingsmarch
+  shipment values and the gem corruption odds are compared with the wiki, and differences are listed on `/refreshes` and in `/admin`, where
+  you can also start an update by hand. The wiki's firewall refuses some data centers, so a hosted copy may not get through.
+- **Weekly sources.** poedb (maps and cards) and wraeclast.cards (stacked deck counts) are each read once a week by
+  `app/scry_sources.py`, or at once with the button on the patch's scry map page in `/admin`. A failed read keeps the
+  old data, shows on `/refreshes`, and is retried after 6 hours. A map you edited keeps your version until poedb changes that map.
+  A new database starts from the poedb snapshot in `app/data/scry_maps.json` (`python -m app.update_scry_data` rebuilds it).
 - **Gem data** poe.ninja doesn't have (experience, max levels, tooltips, which gems vendors sell) is in
   `app/data/gems.json`. It comes from the game files, by way of RePoE and exile-leveling. Run
   `python -m app.update_gem_data` when a patch adds or changes gems; gems missing from it show no experience or tooltip.
@@ -56,6 +82,8 @@ Show items with the shared component so every page gets the same icon, wiki link
 - **Browser:** `Items.link(item, { warnings })` from `static/items.js`, or in a template
   `{% from "_items.html" import item_link %}{{ item_link(item, warnings) }}`.
 - **Search with suggestions:** `Picker.create(input, { onPick })` from `static/picker.js`, as on Gem Corruption.
+- **Automatic refreshes:** write a `FetchLog` entry per run and add the source to `REFRESHES` in `app/refreshes.py`, so
+  `/refreshes` and the header warning cover it. Add it to `docs/data-sources.md` too.
 - `base.html` loads `items.js` on every page, so any element with a `data-item` attribute gets the tooltip
   automatically; there's no per-page setup.
 
@@ -103,8 +131,10 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `SECRET_KEY` | dev value | Signs the admin login cookie. **Set this in production.** |
 | `ADMIN_PASSWORD` | unset | Password for `/admin`. Admin is off when unset. |
 | `NINJA_USER_AGENT` | `poe-tools/0.1 (...)` | poe.ninja asks for a descriptive User-Agent; add a contact URL |
+| `SOURCE_USER_AGENT` | `poe-tools/0.1 (...)` | Sent to poedb and wraeclast.cards |
 | `FETCH_INTERVAL_MINUTES` | 30 | How often to pull poe.ninja (its PoE1 data changes about every 15 min) |
-| `RUN_SCHEDULER` | true | Turn off the background fetch (tests do) |
+| `WIKI_INTERVAL_DAYS` | 7 | How often to update from the PoE Wiki |
+| `RUN_SCHEDULER` | true | Turn off the background fetches (tests do) |
 | `LOW_LISTING_THRESHOLD` | 10 | Fewer listings than this marks a price as weak |
 | `PRICE_FLOOR_CHAOS` | 1 | Prices at or below this are flagged as at the floor |
 | `LOW_CARD_VOLUME_CHAOS` | 500 | Card trade volume below this flags the ninja card price |

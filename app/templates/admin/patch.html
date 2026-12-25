@@ -88,6 +88,9 @@
   <button type="submit">Save gem rules</button>
 </form>
 
+<h2 id="scry">Scry maps ({{ patch.scry_maps | rejectattr("removed") | list | length }})</h2>
+<p><a href="/admin/patches/{{ patch.id }}/scry">Edit the maps and the cards that drop in them</a></p>
+
 <h2 id="kingsmarch">Kingsmarch port pools ({{ patch.kingsmarch_rewards|length }})</h2>
 <p class="muted small">The runegrafts and tattoos each port can give, with relative drop weights (only the ratio
   within a port matters). Names must match poe.ninja exactly. Items several ports give need one row per port.</p>

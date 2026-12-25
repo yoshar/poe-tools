@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Scry maps · PoE Tools{% endblock %}
+{% block content %}
+<p><a href="/admin/patches/{{ patch.id }}">&larr; Patch: {{ patch.name }}</a></p>
+<h1>Scry maps ({{ rows | rejectattr("map.removed") | list | length }})</h1>
+<p class="muted small">Which divination cards drop in each map. <a href="https://poedb.tw/us/Divination_Cards#Areas" target="_blank" rel="noopener">poedb</a>
+  is read once a week into the current patch. A map you change here keeps your version until poedb changes that map.</p>
+{% for s in syncs %}
+<p class="{{ 'warn' if not s.ok else 'muted' }} small">{{ s.source }}, {{ s.started_at.strftime("%Y-%m-%d %H:%M") }} UTC: {{ s.message }}</p>
+{% endfor %}
+<form method="post" action="/admin/patches/{{ patch.id }}/scry/sync"><button type="submit">Update from poedb and wraeclast.cards now</button></form>
+
+{% if previous %}
+<p class="muted">Changes since {{ previous.name }}:
+  {% if not diff.added and not diff.removed %}none.{% endif %}
+  {% for n in diff.added %}<span class="tag add">+ {{ n }}</span>{% endfor %}
+  {% for n in diff.removed %}<span class="tag del">&minus; {{ n }}</span>{% endfor %}
+</p>
+{% endif %}
+
+<h2>Add a map</h2>
+<form method="post" action="/admin/patches/{{ patch.id }}/scry" class="inline">
+  <input name="name" placeholder="Map name" required>
+  <input name="cards" placeholder="Cards, split by ;" size="50" aria-label="Cards">
+  <button type="submit">Add</button>
+</form>
+
+<h2>Maps</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Map</th><th>Cards, split by semicolons</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}{% set m = r.map %}
+    <tr id="map-{{ m.id }}"{% if m.removed %} class="weak-row"{% endif %}>
+      <td>{{ m.name }}
+        {% if m.kind != "map" %}<span class="tag">{{ {"unique": "unique", "other": "special", "unknown": "not checked"}[m.kind] }}</span>{% endif %}
+        {% if m.removed %}<span class="tag del">removed</span>{% elif r.edited %}<span class="tag">edited</span>{% elif m.source is none %}<span class="tag">added by hand</span>{% endif %}</td>
+      <td>{% if not m.removed %}
+        <form method="post" action="/admin/patches/{{ patch.id }}/scry/{{ m.id }}" class="inline">
+          <input name="cards" value="{{ m.cards | join('; ') }}" class="wide" aria-label="Cards in {{ m.name }}">
+          <label class="small"><input type="checkbox" name="scryable" value="true"{% if m.scryable %} checked{% endif %}> Can be scried</label>
+          <button type="submit">Save</button>
+        </form>
+        {% if r.unknown %}<div class="small bad">Not on poedb's card list, check the spelling: {{ r.unknown | join(", ") }}</div>{% endif %}
+        {% endif %}</td>
+      <td class="nowrap">
+        {% if m.removed or r.edited %}<form method="post" action="/admin/patches/{{ patch.id }}/scry/{{ m.id }}/reset"><button class="link" type="submit">Use poedb's</button></form>{% endif %}
+        {% if not m.removed %}<form method="post" action="/admin/patches/{{ patch.id }}/scry/{{ m.id }}/remove"><button class="link" type="submit">Remove</button></form>{% endif %}
+      </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small"><a href="/admin/patches/{{ patch.id }}/scry.csv">Download CSV</a></p>
+<form method="post" action="/admin/patches/{{ patch.id }}/scry.csv" enctype="multipart/form-data" class="inline small">
+  <input type="file" name="file" accept=".csv" required>
+  <button type="submit">Replace maps from CSV</button>
+</form>
+{% endblock %}

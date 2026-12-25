@@ -132,6 +132,12 @@ pre { margin: 0; white-space: pre-wrap; }
 .gem .tt-sep { background: linear-gradient(90deg, transparent, #1ba29b, transparent); }
 .tt-desc { color: #1ba29b; }
 .tt-mod + .tt-mod { margin-top: 2px; }
+/* divination cards: name over the picture, reward underneath */
+.item-tooltip.divcard { width: 261px; padding: 0; border: 2px solid #6b5a3e; border-radius: 6px; background: #14110d; }
+.tt-card-name { padding: 6px 10px; background: #cfc3a5; color: #1c150c; font-size: 16px; border-radius: 4px 4px 0 0; }
+.tt-art { padding: 10px 10px 0; }
+.tt-art img { display: block; width: 237px; height: 170px; background: #000; }
+.tt-reward { color: #e6dcc4; font-size: 15px; }
 /* --- sortable tables --- */
 table.sortable th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
 table.sortable th[data-key]:hover { color: var(--text); }
@@ -252,3 +258,16 @@ section { scroll-margin-top: 12px; }
   .km-row-plot { grid-column: 1 / -1; grid-row: 2; }
   .km-effect { margin-left: 0; }
 }
+
+/* --- best map to scry --- */
+#maps td { vertical-align: top; }
+#maps .scry-map { font-weight: 600; white-space: nowrap; color: var(--text); }
+.scry-card { display: grid; grid-template-columns: minmax(200px, 1fr) 72px 72px 56px; gap: 8px; align-items: center; }
+.scry-card + .scry-card { margin-top: 4px; }
+.scry-rest { margin-top: 4px; }
+.scry-other { color: inherit; }
+.scry-bar { width: 80px; height: 5px; margin: 5px 0 0 auto; border-radius: 3px; background: var(--border); overflow: hidden; }
+.scry-bar i { display: block; height: 100%; background: var(--accent); }
+input[type="number"]#min-price { width: 150px; }
+input.wide { flex: 1 1 420px; min-width: 0; }
+#maps .item-icon { display: none; } /* every divination card has the same icon */

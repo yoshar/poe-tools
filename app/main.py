@@ -8,10 +8,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from .auth import NeedsLogin, is_admin
+from .auth import NeedsLogin
 from .config import settings
 from .db import SessionLocal
-from .routers import admin, public
+from .routers import admin, admin_scry, public
+from .scry_sources import seed_scry
 from .seed import seed_if_empty
 from .templating import templates
 
@@ -22,6 +23,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(app: FastAPI):
     with SessionLocal() as session:
         seed_if_empty(session)
+        seed_scry(session)
     sched = None
     if settings.run_scheduler:
         from .scheduler import start_scheduler
@@ -38,8 +40,7 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site=
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.include_router(public.router)
 app.include_router(admin.router)
-
-templates.env.globals["is_admin"] = is_admin
+app.include_router(admin_scry.router)
 
 
 def nav_league():
@@ -51,6 +52,17 @@ def nav_league():
 
 
 templates.env.globals["nav_league"] = nav_league
+
+
+def nav_warning() -> str | None:
+    """Shown in the header of every page when a refresh failed, is late or found something to check."""
+    from .refreshes import header_warning
+
+    with SessionLocal() as session:
+        return header_warning(session)
+
+
+templates.env.globals["nav_warning"] = nav_warning
 
 STATIC_DIR = Path(__file__).parent / "static"
 
