@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Gem Corruption · PoE Tools{% endblock %}
+{% block content %}
+<h1>Gem Corruption</h1>
+
+{% if not league %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<form class="controls" id="costs">
+  <label for="vaal_cost">Vaal Orb (chaos)
+    <input type="number" id="vaal_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+  </label>
+  <label for="lens_cost">Doryani's Institute temple (chaos)
+    <input type="number" id="lens_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+  </label>
+</form>
+<p class="small muted" id="summary">Loading prices…</p>
+
+<section id="calculator">
+  <h2>Calculator</h2>
+  <div class="controls">
+    <div class="picker">
+      <label for="gem">Gem</label>
+      <input type="search" id="gem" placeholder="Type a gem name" autocomplete="off" spellcheck="false">
+    </div>
+    <label for="start">Corrupt it at
+      <select id="start"><option value="">Best level</option></select>
+    </label>
+    <label for="gem_cost">Your gem cost (chaos)
+      <input type="number" id="gem_cost" min="0" step="any" inputmode="decimal" placeholder="poe.ninja price">
+    </label>
+  </div>
+  <div id="calc"></div>
+</section>
+
+<section>
+  <h2>What to corrupt</h2>
+  <div class="controls">
+    <label for="search">Search <input type="search" id="search" placeholder="Gem, vaal, any level…" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="show-weak"> Show gems with unreliable prices</label>
+    <label class="check"><input type="checkbox" id="show-gambles"> Show gambles (awakened exceptional gems)</label>
+  </div>
+  <div class="table-wrap">
+  <table id="market" class="sortable">
+    <thead>
+    <tr class="groups"><th colspan="3"></th><th colspan="4">Vaal Orb</th><th colspan="2">Double corrupt</th><th></th></tr>
+    <tr>
+      <th data-key="name">Gem</th>
+      <th data-key="cost">Start with</th>
+      <th data-key="target" title="Results of one Vaal Orb that sell for more than they cost">Looking for</th>
+      <th data-key="single" class="num group-start" title="Average profit from one Vaal Orb">Profit</th>
+      <th data-key="roi" class="num" title="Average profit from one Vaal Orb, divided by its cost">ROI</th>
+      <th data-key="chance" class="num" title="Chance that one Vaal Orb makes a profit">Win chance</th>
+      <th data-key="tries" class="num" title="Vaal Orbs until it averages out">Tries</th>
+      <th data-key="smart" class="num group-start" title="Average profit from a Vaal Orb, then double corrupting the results where that beats selling">Profit</th>
+      <th data-key="smartRoi" class="num" title="That profit divided by its average cost, temples included">ROI</th>
+      <th></th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+</section>
+
+<ul class="notes small muted">
+  <li>"Looking for" lists the results that sell for more than they cost, with their price and chance.
+    21/20 means level 21 with 20% quality.
+    "Any" level or quality means a worse copy sells for about the same, so only the other number matters.</li>
+  <li>Where 23% quality is what sells, a level 1 gem is often the cheaper way to roll for it.</li>
+  <li>A Vaal Orb has a {{ rules.nothing|round|int }}% chance to do nothing, {{ rules.level|round|int }}% to change the level by 1 (half up, half down),
+    {{ rules.quality|round|int }}% to change quality by -10 to +10 points, and {{ rules.vaal|round|int }}% to turn the gem into its Vaal version (nothing happens if it has none).
+    Gems never go more than 1 above their maximum level, or above 23% quality.</li>
+  <li>The <a href="https://www.poewiki.net/wiki/Doryani%27s_Institute" target="_blank" rel="noopener">Lapidary Lens</a> corrupts an already corrupted gem again with the same results,
+    except that it has a {{ rules.lens_destroy|round|int }}% chance to destroy the gem and never does nothing. Each temple does one gem.
+    The "Double corrupt" columns only do it on results where that beats selling,
+    and show a dash when it never does.</li>
+  <li>poe.ninja only prices common level and quality combinations. Anything else uses the best gem that is no better, such as a 20/0 for a 20/14.
+    A price is also never higher than a better copy of the same gem.</li>
+  <li>Gem cost is the cheaper of buying it at 20% quality, or buying it without quality and adding 20 Gemcutter's Prisms.</li>
+  <li>"Tries" is roughly how many gems you need to corrupt for a 5 in 6 chance of being ahead.</li>
+  <li>A price is unreliable with fewer than {{ thresholds.low_listings }} listings. Gems are hidden when their own price is unreliable or over a quarter of their value is.</li>
+</ul>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('gem_table.js') }}"></script>
+<script src="{{ static_url('picker.js') }}"></script>
+<script src="{{ static_url('gems.js') }}"></script>{% endblock %}

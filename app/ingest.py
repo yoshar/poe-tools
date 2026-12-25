@@ -12,6 +12,8 @@ from .ninja import CATEGORIES, KIND, NinjaClient, NotModified
 
 log = logging.getLogger(__name__)
 
+# Thousands of gem lines an hour would swamp the history table, and no tool reads their history.
+NO_HISTORY = {"SkillGem"}
 HISTORY_MIN_GAP = timedelta(minutes=55)  # at most one history point per item per hour
 
 
@@ -93,7 +95,7 @@ def store_category(session: Session, league: League, category: str, result) -> i
     last = _last_history_time(session, league.id, category)
     if last is not None and last.tzinfo is None:  # SQLite drops tz info
         last = last.replace(tzinfo=now.tzinfo)
-    write_history = last is None or now - last >= HISTORY_MIN_GAP
+    write_history = category not in NO_HISTORY and (last is None or now - last >= HISTORY_MIN_GAP)
 
     seen = set()
     for ln in result.lines:
@@ -116,6 +118,10 @@ def store_category(session: Session, league: League, category: str, result) -> i
         row.icon = ln.icon
         row.details = ln.details
         row.item_class = ln.item_class
+        row.gem_level = ln.gem_level
+        row.gem_quality = ln.gem_quality
+        row.sample_count = ln.sample_count
+        row.days_priced = ln.days_priced
         row.updated_at = now
         if write_history:
             session.add(

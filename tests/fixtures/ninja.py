@@ -23,8 +23,16 @@ LEAGUES = [
 
 CURRENCY = {
     "core": {"primary": "chaos", "secondary": "divine", "rates": {"divine": 0.0066}},
-    "items": [{"id": "divine", "name": "Divine Orb", "category": "Currency", "detailsId": "divine-orb"}],
-    "lines": [{"id": "divine", "primaryValue": 151.5, "volumePrimaryValue": 9000000}],
+    "items": [
+        {"id": "divine", "name": "Divine Orb", "category": "Currency", "detailsId": "divine-orb"},
+        {"id": "vaal", "name": "Vaal Orb", "category": "Currency", "detailsId": "vaal-orb"},
+        {"id": "gcp", "name": "Gemcutter's Prism", "category": "Currency", "detailsId": "gemcutters-prism"},
+    ],
+    "lines": [
+        {"id": "divine", "primaryValue": 151.5, "volumePrimaryValue": 9000000},
+        {"id": "vaal", "primaryValue": 1, "volumePrimaryValue": 500000},
+        {"id": "gcp", "primaryValue": 0.5, "volumePrimaryValue": 500000},
+    ],
 }
 
 UNIQUE_JEWELS = {
@@ -107,6 +115,62 @@ UNIQUE_WEAPONS = {
     ]
 }
 
+
+def _gem(name, variant, chaos, listings=50, count=None, days=7):
+    """A SkillGem line. `variant` is poe.ninja's label: level, /quality, and c for corrupted, e.g. "21/20c"."""
+    level, _, quality = variant.removesuffix("c").partition("/")
+    slug = name.lower().replace(" ", "-").replace("'", "")
+    d = {"id": abs(hash((name, variant))) % 10**6, "name": name, "variant": variant, "gemLevel": int(level),
+         "detailsId": f"{slug}-{variant.replace('/', '-')}", "chaosValue": chaos,
+         "divineValue": round(chaos / 151.5, 2), "listingCount": listings,
+         "count": listings if count is None else count,
+         "sparkLine": {"totalChange": 0, "data": [0] * days + [None] * (7 - days)},
+         "icon": "https://web.poecdn.com/gen/image/x/" + name.replace(" ", "") + ".png"}
+    if quality:
+        d["gemQuality"] = int(quality)
+    if variant.endswith("c"):
+        d["corrupted"] = True
+    return d
+
+
+# Made-up prices in poe.ninja's documented shape.
+SKILL_GEMS = {
+    "lines": [
+        _gem("Grace", "1", 1), _gem("Grace", "20", 10), _gem("Grace", "20/20", 20),
+        _gem("Grace", "19/20c", 4), _gem("Grace", "20c", 6), _gem("Grace", "20/20c", 16),
+        _gem("Grace", "21/20c", 200), _gem("Grace", "20/23c", 60), _gem("Grace", "21/23c", 900, listings=2),
+        _gem("Vaal Grace", "20/20c", 40), _gem("Vaal Grace", "21/20c", 400),
+        _gem("Haste", "20/20", 20), _gem("Haste", "21c", 95), _gem("Haste", "21/20c", 100),
+        _gem("Convocation", "1/20", 5), _gem("Convocation", "20/20", 50),
+        _gem("Convocation", "1/23c", 440), _gem("Convocation", "20/23c", 450),
+        _gem("Arc", "1", 1), _gem("Arc", "20", 90), _gem("Arc", "20/20", 30), _gem("Arc", "20/20c", 50),
+        _gem("Vaal Arc", "20/20c", 25), _gem("Arc of Surging", "20/20", 40), _gem("Arc of Surging", "20/20c", 35),
+        _gem("Vaal Arc (Arc of Surging)", "21/20c", 700),
+        _gem("Purity of Fire", "20/20", 15), _gem("Vaal Impurity of Fire", "20/20c", 10),
+        _gem("Vaal Sacrifice Support", "1", 2), _gem("Vaal Sacrifice Support", "3/20", 100),
+        _gem("Vaal Sacrifice Support", "4/20c", 2000), _gem("Sacrifice Support", "20/20", 50),
+        _gem("Faster Attacks Support", "1", 1), _gem("Faster Attacks Support", "20", 5),
+        _gem("Faster Attacks Support", "20/20", 12), _gem("Faster Attacks Support", "20/20c", 8),
+        _gem("Faster Attacks Support", "21/20c", 30),
+        _gem("Empower Support", "1", 30), _gem("Empower Support", "3", 100), _gem("Empower Support", "2c", 20),
+        _gem("Empower Support", "3c", 80), _gem("Empower Support", "4c", 900),
+        _gem("Eclipse Support", "1", 10000), _gem("Eclipse Support", "3/20", 13000), _gem("Eclipse Support", "3/20c", 6000),
+        _gem("Eclipse Support", "3/23c", 6100, listings=11), _gem("Eclipse Support", "4/20c", 78000),
+        _gem("Generosity Support", "1", 1), _gem("Generosity Support", "20", 680, listings=105, count=2, days=4),
+        _gem("Greater Spell Echo Support", "1", 10000, listings=8), _gem("Greater Spell Echo Support", "3/20", 12510, listings=6),
+        _gem("Lightning Tendrils", "1", 1), _gem("Lightning Tendrils", "20", 4),
+        _gem("Brand New Support", "1", 1), _gem("Brand New Support", "20", 5),
+        _gem("Awakened Empower Support", "1", 9000), _gem("Awakened Empower Support", "4", 30000, listings=3),
+        _gem("Awakened Empower Support", "4c", 20000, listings=2), _gem("Awakened Empower Support", "5c", 200000, listings=1),
+    ]
+}
+
+TEMPLES = {
+    "lines": [
+        {"id": 1, "name": "Doryani's Institute (Tier 3)", "baseType": "Chronicle of Atzoatl", "itemClass": 5,
+         "detailsId": "doryanis-institute-tier-3-temple", "chaosValue": 12, "listingCount": 900},
+    ]
+}
 
 # Kingsmarch rewards, poe.ninja exchange overviews for Covens on 2026-11-29 (trimmed).
 TATTOOS = {

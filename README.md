@@ -19,22 +19,34 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   and a table of what every crop, ore and bar gets you at every port. The port pools and drop weights are game data
   kept per patch in `/admin` (from the PoE Wiki's Runegraft and Tattoo pages); the port, crop and ore tables live in
   `app/tools/kingsmarch.py`.
+- **Gem Corruption**: the average profit of hitting a max-level gem with a Vaal Orb, and then with a Lapidary Lens
+  (Doryani's Institute), for every gem poe.ninja lists. Ranks what is worth corrupting, shows every result with its
+  chance and price for one gem. The odds are game data you maintain per patch in `/admin`.
+- **Gem Leveling**: which gems gain the most from level 1 to max level, before quality or corruption, per 100 million
+  experience. Marks weak markets (few observations behind the price) apart from gems that are just rare, and can show
+  only gems that vendors sell.
 
 ## How it works
 
 - **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
-  the Unique Weapon, Armour, Accessory, Flask and Jewel overviews, and the Tattoo and Runegraft exchange. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
+  the Unique Weapon, Armour, Accessory, Flask and Jewel overviews, Skill Gems and Temples, and the Tattoo and
+  Runegraft exchange. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
   Currency exchange; clicking it refreshes it (at most once every 5 minutes, matching poe.ninja's cache).
 - **League changes.** When poe.ninja starts listing a new league first, it becomes current automatically. Game data
   follows: if you already made a patch with the new league's name (for example from the patch notes before
   launch), that patch becomes current; otherwise the previous patch is copied under the league's name and marked
   "needs review" in `/admin`.
 - **Current prices** live in `item_prices`; **history** in `price_history` (hourly for 7 days, then one point per
-  day).
-- **Game data you maintain** (Garish Power outcomes, the T0 unique list and the Kingsmarch port pools now, scry map pools next) is grouped into **patches**. At the
+  day; gems are left out because there are thousands of lines).
+- **Game data you maintain** (Garish Power outcomes, the T0 unique list, the Kingsmarch port pools and the gem
+  corruption odds now, scry map pools next) is grouped into **patches**. At the
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
+
+- **Gem data** poe.ninja doesn't have (experience, max levels, tooltips, which gems vendors sell) is in
+  `app/data/gems.json`. It comes from the game files, by way of RePoE and exile-leveling. Run
+  `python -m app.update_gem_data` when a patch adds or changes gems; gems missing from it show no experience or tooltip.
 
 ## Building a new tool page
 
@@ -43,6 +55,7 @@ Show items with the shared component so every page gets the same icon, wiki link
 - **Server:** `app/items.py` `item_view(name, base_type, row)` turns an `ItemPrice` row into the item data.
 - **Browser:** `Items.link(item, { warnings })` from `static/items.js`, or in a template
   `{% from "_items.html" import item_link %}{{ item_link(item, warnings) }}`.
+- **Search with suggestions:** `Picker.create(input, { onPick })` from `static/picker.js`, as on Gem Corruption.
 - `base.html` loads `items.js` on every page, so any element with a `data-item` attribute gets the tooltip
   automatically; there's no per-page setup.
 

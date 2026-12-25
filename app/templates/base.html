@@ -10,11 +10,16 @@
   {% set lg = nav_league() %}
   <header class="topbar">
     <a class="brand" href="/">PoE Tools</a>
-    <nav>
-      <a href="/tools/garish-power">Garish Power</a>
-      <a href="/tools/t0-uniques">T0 Uniques</a>
-      <a href="/tools/kingsmarch">Kingsmarch</a>
-      {% if is_admin(request) %}<a href="/admin">Admin</a>{% endif %}
+    {% macro tab(path, name) %}
+      <a href="{{ path }}"{% if request.url.path.startswith(path) %} class="active" aria-current="page"{% endif %}>{{ name }}</a>
+    {%- endmacro %}
+    <nav class="tabs" aria-label="Tools">
+      {{ tab("/tools/garish-power", "Garish Power") }}
+      {{ tab("/tools/t0-uniques", "T0 Uniques") }}
+      {{ tab("/tools/kingsmarch", "Kingsmarch") }}
+      {{ tab("/tools/gem-corruption", "Gem Corruption") }}
+      {{ tab("/tools/gem-leveling", "Gem Leveling") }}
+      {% if is_admin(request) %}{{ tab("/admin", "Admin") }}{% endif %}
     </nav>
     <div class="nav-right">
       {% if lg %}<span class="league-name">{{ lg.name }}</span>{% endif %}
@@ -28,7 +33,7 @@
     </div>
   </header>
   <main>{% block content %}{% endblock %}</main>
-  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Item data and links from the <a href="https://www.poewiki.net">PoE Wiki</a>. Not affiliated with Grinding Gear Games.</footer>
+  <footer>Prices from <a href="https://poe.ninja">poe.ninja</a>. Gem data from <a href="https://repoe-fork.github.io/">RePoE</a>. Item links and lists from the <a href="https://www.poewiki.net">PoE Wiki</a>. Not affiliated with Grinding Gear Games.</footer>
   <script src="{{ static_url('nav.js') }}"></script>
   <script src="{{ static_url('items.js') }}"></script>
   {% block scripts %}{% endblock %}

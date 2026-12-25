@@ -19,6 +19,8 @@ CATEGORIES: list[tuple[str, str]] = [
     ("UniqueArmour", "item"),
     ("UniqueAccessory", "item"),
     ("UniqueFlask", "item"),
+    ("IncursionTemple", "item"),  # Doryani's Institute temples, for the Lapidary Lens
+    ("SkillGem", "item"),  # skill, support, Vaal and awakened gems, one line per level/quality/corruption
     # Kingsmarch shipping rewards.
     ("Tattoo", "exchange"),
     ("Runegraft", "exchange"),
@@ -43,6 +45,10 @@ class PriceLine:
     details: dict | None = None
     # poe.ninja's itemClass: 3 = normal unique; other values are special frames (e.g. foil) priced separately.
     item_class: int | None = None
+    gem_level: int | None = None
+    gem_quality: int | None = None
+    sample_count: int | None = None  # observations backing the price; can be far fewer than the listings
+    days_priced: int | None = None  # of the last 7 days
 
 
 @dataclass
@@ -121,6 +127,11 @@ def _details(ln: dict) -> dict | None:
     return d if any(d.values()) else None
 
 
+def _days_priced(ln: dict) -> int | None:
+    trend = ln.get("sparkLine")
+    return sum(p is not None for p in trend.get("data") or []) if trend else None
+
+
 def parse_item_overview(data: dict) -> CategoryResult:
     lines = []
     for ln in data.get("lines", []):
@@ -139,6 +150,10 @@ def parse_item_overview(data: dict) -> CategoryResult:
                 icon=ln.get("icon"),
                 details=_details(ln),
                 item_class=ln.get("itemClass"),
+                gem_level=ln.get("gemLevel") or None,
+                gem_quality=ln.get("gemQuality") or None,
+                sample_count=ln.get("count"),
+                days_priced=_days_priced(ln),
             )
         )
     return CategoryResult(lines=lines)

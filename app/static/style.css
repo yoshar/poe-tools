@@ -29,7 +29,12 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 syst
 a { color: var(--accent); }
 main { max-width: 1000px; margin: 0 auto; padding: 16px; }
 .topbar { display: flex; gap: 24px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
-.topbar nav { display: flex; gap: 16px; }
+.topbar .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs a { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text);
+  font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.tabs a:hover { border-color: var(--accent); }
+.tabs a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .tabs a.active { color: #1a1206; } }
 .brand { font-weight: 700; text-decoration: none; color: var(--text); }
 footer { max-width: 1000px; margin: 32px auto; padding: 0 16px; color: var(--muted); font-size: 13px; }
 h1 { margin: 8px 0; }
@@ -60,11 +65,14 @@ table { width: 100%; border-collapse: collapse; background: var(--panel); border
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
 .weak-row td { color: var(--muted); }
-.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; color: var(--text); }
 .tag.add { color: var(--good); }
 .tag.del { color: var(--bad); }
-.notes { margin-top: 12px; padding-left: 18px; }
+.tag.weak { color: var(--warn-text); background: var(--warn-bg); border-color: transparent; }
+.notes { margin-top: 16px; padding: 12px 16px 12px 34px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.notes li + li { margin-top: 4px; }
 pre { margin: 0; white-space: pre-wrap; }
 
 /* --- nav divine rate --- */
@@ -117,6 +125,13 @@ pre { margin: 0; white-space: pre-wrap; }
 .tt-mutated { color: #c87fe0; }
 .tt-prop b { color: #fff; font-weight: 400; }
 .tt-flavour { color: #af6025; font-style: italic; }
+/* gems: teal frame, like the game */
+.item-tooltip.gem { border-color: #1ba29b; max-width: 440px; }
+.gem .tt-header { background: linear-gradient(#0d3532, #08201e); border-color: #1ba29b; }
+.gem .tt-name { color: #1ba29b; }
+.gem .tt-sep { background: linear-gradient(90deg, transparent, #1ba29b, transparent); }
+.tt-desc { color: #1ba29b; }
+.tt-mod + .tt-mod { margin-top: 2px; }
 /* --- sortable tables --- */
 table.sortable th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
 table.sortable th[data-key]:hover { color: var(--text); }
@@ -126,6 +141,34 @@ table.sortable th.sorted[data-dir="asc"]::after { content: "▲"; opacity: 0.8; 
 table.sortable th.sorted[data-dir="desc"]::after { content: "▼"; opacity: 0.8; }
 .note-mark { color: var(--muted); cursor: help; font-size: 13px; }
 input[type="search"] { min-width: min(100%, 320px); }
+
+/* --- search box with suggestions (static/picker.js) --- */
+.picker { position: relative; display: flex; flex-direction: column; gap: 4px; width: min(100%, 460px); font-size: 13px; }
+.picker input { width: 100%; }
+.picker-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 380px; overflow-y: auto; padding: 4px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.picker-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+.picker-option img { flex: none; object-fit: contain; }
+.picker-option:hover { background: var(--bg); }
+.picker-option.active { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .picker-option.active { color: #1a1206; } }
+.picker-empty { padding: 6px 8px; font-size: 14px; color: var(--muted); }
+
+/* --- gem corruption --- */
+.controls label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.calc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; }
+.split h3 { margin: 20px 0 8px; font-size: 16px; }
+#market { font-size: 14px; }
+#market .num { white-space: nowrap; }
+#market .groups th { text-align: center; border-bottom: none; padding-bottom: 0; color: var(--text); }
+#market .groups th:nth-child(n + 2):nth-child(-n + 3), #market .group-start { border-left: 1px solid var(--border); }
+.target { line-height: 1.35; }
+.target + .target { margin-top: 3px; }
+.target b { font-weight: 600; }
+.looking { margin: 0 0 12px; }
+section { scroll-margin-top: 12px; }
 
 /* --- Kingsmarch shipping --- */
 :root { --km-rest: #e0962e; --km-top: #8a4c0c; --km-range: #1d1b18; --km-sel: rgba(154, 91, 19, 0.08); }
