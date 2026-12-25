@@ -125,8 +125,9 @@ def tooltip(gem: dict) -> dict:
 
 
 def vendor_gems(quests: dict) -> set[str]:
-    """Item ids of every gem some vendor sells."""
-    return {item for q in quests.values() for offer in q["reward_offers"].values() for item in offer["vendor"]}
+    """Item ids of everything some vendor sells. Vendors sell every quest reward, even ones the data lists no vendor for."""
+    offers = [offer for q in quests.values() for offer in q["reward_offers"].values()]
+    return {item for offer in offers for item in (*offer["vendor"], *offer["quest"])}
 
 
 def extract(export: dict, quests: dict) -> dict[str, dict]:

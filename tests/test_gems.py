@@ -242,14 +242,16 @@ def test_gem_data_from_the_game_files():
         return {"display_name": name, "is_support": False, "static": {}, "per_level": {str(top): {"experience": xp}},
                 "base_item": {"id": id_ or name, "display_name": base or name, "max_level": top}}
 
-    quests = {"q": {"reward_offers": {"q": {"quest": {"Portal": {}}, "vendor": {"Arc": {"npc": "Nessa"}}}}}}
+    quests = {"q": {"reward_offers": {"q": {"quest": {"Smite": {}}, "vendor": {"Arc": {"npc": "Nessa"}}}}}}
     out = extract({
         "Arc": entry("Arc", 20, 300), "ArcRoyale": entry("Arc", 10, 5), "ArcOld": entry("Arc", 1, 0),
         "ArcAltX": entry("Arc of Surging", 20, 300, "Arc", "Arc"), "Portal": entry("Portal", 1, 0),
+        "Smite": entry("Smite", 20, 300),
         "Monster": {"display_name": "Monster skill", "base_item": None},
     }, quests)
     assert {n: (g["max_level"], g["xp"], g["vendor"]) for n, g in out.items()} == {
-        "Arc": (20, 300, True), "Arc of Surging": (20, 300, False), "Portal": (1, None, False)
+        "Arc": (20, 300, True), "Arc of Surging": (20, 300, False), "Portal": (1, None, False),
+        "Smite": (20, 300, True),  # a quest reward, and vendors sell those
     }
 
 
