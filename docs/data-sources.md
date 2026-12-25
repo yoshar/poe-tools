@@ -86,9 +86,9 @@ The cutoffs for calling a price weak, such as under 10 listings, are the site's 
 | [wraeclast.cards](https://wraeclast.cards) by [Navali Creations](https://github.com/navali-creations/wraeclast-cards) | Card drop weights, from stacked decks, all leagues together | Public but undocumented files, weekly | The files can change without notice |
 | poe.ninja | Card and currency prices | API, every 30 minutes | Thinly traded cards |
 | Game's image server (`web.poecdn.com`) | Card pictures | Loaded by the browser | 8 cards have none, their file names are unknown |
-| Yosha | Damnation's assumed weight of 1; currency cards are priced from their reward, mirror cards from the market | In the code | Recheck each league |
+| Yosha | Assumed weights: Damnation 1, Fire Of Unknown Origin 10; currency cards are priced from their reward, mirror cards from the market | In the code | Recheck each league |
 
 How weights are worked out: stacked decks give rare cards more often than their real weight, so weight = 121,400 x (card's
 share / Rain of Chaos's share) ^ 1.5. That matches wraeclast.cards' own estimates. A card reweighted this league uses only
 this league's decks. Cards with the boss tag never come from stacked decks, so they have no weight and aren't counted,
-except Damnation. That a card drops as often whatever else is in the map is an assumption no source confirms.
+except Damnation and Fire Of Unknown Origin. That a card drops as often whatever else is in the map is an assumption no source confirms.

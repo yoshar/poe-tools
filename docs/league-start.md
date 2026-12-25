@@ -67,7 +67,7 @@ Only needed if the patch notes changed them. Ask Claude to change these.
 - [ ] If `/refreshes` asks whether a new map can be scried, tick it on that page or remove it. Only normal Atlas maps can.
 - [ ] Look over the maps and cards that changed since the last league. A map you edited keeps your version until poedb
   changes that map, so check your old edits still hold.
-- [ ] Damnation has an assumed weight of 1. Still right? (`ASSUMED_WEIGHTS` in `app/tools/scry.py`)
+- [ ] Damnation has an assumed weight of 1 and Fire Of Unknown Origin of 10. Still right? (`ASSUMED_WEIGHTS` in `app/tools/scry.py`)
 - [ ] Cards for a Mirror of Kalandra or Mirror Shards keep their market price instead of the reward's value. Any new
   reward people gamble on? (`GAMBLED_REWARDS`, same file)
 - [ ] Cards for any other currency are priced from the reward. New currencies work by themselves once poe.ninja lists them.

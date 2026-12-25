@@ -38,9 +38,9 @@ ANCHOR, ANCHOR_WEIGHT = "Rain of Chaos", 121400
 # drift a few percent between leagues as other cards come and go, which the factor lets through.
 CHANGED_FACTOR = 1.25
 CHANGED_SIGMA = 4
-# Weights for cards stacked decks can't show, used only while there is no data. Damnation: Yosha, 2026-12-25, from
-# community consensus.
-ASSUMED_WEIGHTS = {"Damnation": 1.0}
+# Weights for cards stacked decks can't show, used only while there is no data. Both are Yosha's, 2026-12-25: Damnation
+# is the community consensus, Fire Of Unknown Origin an estimate.
+ASSUMED_WEIGHTS = {"Damnation": 1.0, "Fire Of Unknown Origin": 10.0}
 # People gamble on cards for these, so the cards sell for more than the reward is worth. They keep their market price.
 GAMBLED_REWARDS = {"Mirror of Kalandra", "Mirror Shard"}
 FEW_TRADED = 10  # a reward currency with fewer units traded than this gets a warning; the card still counts
