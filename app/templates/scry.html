@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Best Map to Scry · PoE Tools{% endblock %}
+{% block content %}
+<h1>Best Map to Scry</h1>
+
+{% if not league %}
+<p class="warn">No price data yet. The first poe.ninja fetch runs a few seconds after the server starts.</p>
+{% else %}
+<div class="callout" id="best" hidden></div>
+<div class="controls">
+  <label for="search">Search <input type="search" id="search" placeholder="Map or card…" autocomplete="off"></label>
+  <label for="min-price">Ignore cards under (c) <input type="number" id="min-price" min="0" step="any" value="{{ min_price }}"></label>
+  <label class="check"><input type="checkbox" id="skip-weak" checked> Ignore weak prices</label>
+</div>
+<p class="small muted" id="summary">Loading prices…</p>
+<div class="table-wrap">
+<table id="maps" class="sortable">
+  <thead><tr>
+    <th data-key="name">Map</th>
+    <th data-key="score" class="num" title="Drop weight x price of the map's cards. The best map is 100.">Score</th>
+    <th><div class="scry-card scry-head"><span>Cards</span><span class="num">Price (c)</span><span class="num" title="How often it drops compared to other cards">Weight</span><span class="num" title="Share of the map's score">Share</span></div></th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<ul class="notes small muted">
+  <li>Score adds up drop weight times price for the map's own cards. The best map is 100, so a map at 50 is worth half as much.</li>
+  <li>This assumes a card drops as often as its weight says, whatever else is in the map.</li>
+  <li>Cards that drop in every map are left out, since they add the same everywhere.</li>
+  <li><b>Boss only</b> cards aren't counted: they never come from stacked decks, so there is no data on how often they drop.</li>
+  <li>Only normal Atlas maps are listed. Unique, guardian, nightmare and other special maps can't be scried.</li>
+  <li>Drop weights are worked out from <a href="https://wraeclast.cards" target="_blank" rel="noopener">wraeclast.cards</a> by
+    <a href="https://github.com/navali-creations/wraeclast-cards" target="_blank" rel="noopener">Navali Creations</a>: <span id="weights-from">stacked decks opened by the community</span>. Updated weekly.</li>
+  <li>Rare cards are more common in stacked decks than in maps, and the weights are corrected for that the same way wraeclast.cards does it.</li>
+  <li>All leagues are added together. A card marked <b>new weight</b> was clearly changed this league, so only this league's drops are used for it.</li>
+  <li>Maps and their cards are from <a href="https://poedb.tw/us/Divination_Cards#Areas" target="_blank" rel="noopener">poedb</a>, also updated weekly.</li>
+  <li>A weak price has less than {{ low_volume }}c of trades behind it. ⚠ marks a weak price, or a card seen fewer than {{ few_seen }} times in stacked decks.</li>
+</ul>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('gem_table.js') }}"></script>
+<script src="{{ static_url('scry.js') }}"></script>{% endblock %}

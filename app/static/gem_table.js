@@ -1,4 +1,4 @@
-// Shared by the Gem Corruption and Gem Leveling pages: number formats and a sortable, searchable gem table.
+// Shared by the gem and scry pages: number formats and a sortable, searchable table.
 window.GemTable = (function () {
   const ROWS = 50; // rows shown before "show all"
 
@@ -25,7 +25,7 @@ window.GemTable = (function () {
    * Fill the table `id` from a list of gems, with sortable headers (th[data-key]) and a search box.
    * `values(gem)` gives the sort value for each key, `text(gem)` what the search looks in, `row(gem)` the HTML.
    */
-  function create(id, { sortKey, columns, values, text, row, visible, searchEl }) {
+  function create(id, { sortKey, columns, values, text, row, visible, searchEl, empty = "No gems match." }) {
     const table = document.getElementById(id), tbody = table.querySelector("tbody");
     let key = sortKey, dir = -1, all = false, rows = [];
     function render() {
@@ -51,7 +51,7 @@ window.GemTable = (function () {
         (shown.length > cut.length
           ? `<tr><td colspan="${columns}"><button type="button" class="link show-all">Show all ${shown.length}</button></td></tr>`
           : "") +
-        (shown.length ? "" : `<tr><td colspan="${columns}" class="muted">No gems match.</td></tr>`);
+        (shown.length ? "" : `<tr><td colspan="${columns}" class="muted">${empty}</td></tr>`);
     }
     table.querySelectorAll("th[data-key]").forEach((th) => {
       th.tabIndex = 0;

@@ -27,6 +27,7 @@ class Settings:
     admin_password: str | None
     ninja_base_url: str
     ninja_user_agent: str
+    source_user_agent: str  # poedb and wraeclast.cards
     fetch_interval_minutes: int
     run_scheduler: bool
     # Price-quality thresholds for warnings.
@@ -46,6 +47,9 @@ def load_settings() -> Settings:
         ninja_base_url=os.environ.get("NINJA_BASE_URL", "https://poe.ninja"),
         ninja_user_agent=os.environ.get(
             "NINJA_USER_AGENT", "poe-tools/0.1 (personal Path of Exile analysis site)"
+        ),
+        source_user_agent=os.environ.get(
+            "SOURCE_USER_AGENT", "poe-tools/0.1 (personal Path of Exile analysis site)"
         ),
         fetch_interval_minutes=int(os.environ.get("FETCH_INTERVAL_MINUTES", "30")),
         run_scheduler=_bool("RUN_SCHEDULER", True),

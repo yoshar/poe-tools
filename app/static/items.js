@@ -3,7 +3,7 @@
 // Usage from a page script:
 //   cell.innerHTML = Items.link(item, { warnings: ["..."] });
 // where `item` is the JSON from app/items.py `item_view()`:
-//   { name, base_type, icon, wiki_url, details: { implicit, explicit, mutated, flavour, level_required } }
+//   { name, base_type, icon, wiki_url, details: { implicit, explicit, mutated, flavour, level_required, stack_size } }
 //   (for a gem: details: { gem: { max_level, tags, props, requires, description, stats, quality } })
 //
 // Server-rendered pages can use the Jinja macro in templates/_items.html instead. Either way, any element
@@ -50,6 +50,7 @@ window.Items = (function () {
     const d = item.details || {};
     if (d.gem) return gemHtml(item.name, d.gem);
     const parts = [];
+    if (d.stack_size) parts.push(`<div class="tt-prop">Stack Size: <b>${esc(d.stack_size)}</b></div>`);
     if (d.level_required) parts.push(`<div class="tt-prop">Requires Level <b>${esc(d.level_required)}</b></div>`);
     if (d.implicit && d.implicit.length) parts.push(lines(d.implicit, "tt-mod"));
     const mods = lines(d.explicit, "tt-mod") + lines(d.mutated, "tt-mod tt-mutated");

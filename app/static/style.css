@@ -252,3 +252,16 @@ section { scroll-margin-top: 12px; }
   .km-row-plot { grid-column: 1 / -1; grid-row: 2; }
   .km-effect { margin-left: 0; }
 }
+
+/* --- best map to scry --- */
+#maps td { vertical-align: top; }
+#maps .scry-map { font-weight: 600; white-space: nowrap; color: var(--text); }
+.scry-card { display: grid; grid-template-columns: minmax(200px, 1fr) 72px 72px 56px; gap: 8px; align-items: center; }
+.scry-card + .scry-card { margin-top: 4px; }
+.scry-rest { margin-top: 4px; }
+.scry-other { color: inherit; }
+.scry-bar { width: 80px; height: 5px; margin: 5px 0 0 auto; border-radius: 3px; background: var(--border); overflow: hidden; }
+.scry-bar i { display: block; height: 100%; background: var(--accent); }
+input[type="number"]#min-price { width: 150px; }
+input.wide { flex: 1 1 420px; min-width: 0; }
+#maps .item-icon { display: none; } /* every divination card has the same icon */
