@@ -97,6 +97,7 @@ class FetchLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="poe.ninja", server_default="poe.ninja")  # or "wiki"
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     message: Mapped[str] = mapped_column(Text, default="")
 
@@ -116,6 +117,8 @@ class Patch(Base):
     copied_from_id: Mapped[int | None] = mapped_column(ForeignKey("patches.id"), nullable=True)
     # Gem corruption odds and special gems; null uses the defaults (see app/tools/gems.py DEFAULT_RULES).
     gem_rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # What the PoE Wiki said at the last sync, per list, so the next one can tell its changes from edits made by hand.
+    wiki_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     garish_outcomes: Mapped[list["GarishOutcome"]] = relationship(

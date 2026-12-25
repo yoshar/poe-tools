@@ -1,4 +1,8 @@
-"""Starting game data, loaded once into an empty database."""
+"""Starting game data, loaded once into an empty database.
+
+From then on app/wiki_sync.py keeps it up to date. Don't update the lists here: a patch that was never synced is
+compared with them to tell the wiki's changes from edits made by hand.
+"""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -149,6 +153,10 @@ def kingsmarch_rows() -> list[KingsmarchReward]:
     return [KingsmarchReward(port=p, name=n, weight=w, effect=e, note=note) for p, n, w, e, note in KINGSMARCH_REWARDS]
 
 
+def garish_rows() -> list[GarishOutcome]:
+    return [GarishOutcome(name=n, base_type=b) for n, b in GARISH_OUTCOMES]
+
+
 def t0_rows() -> list[T0Unique]:
     return [T0Unique(name=n, base_type=b, item_class=c, note=note) for n, b, c, note in T0_UNIQUES]
 
@@ -157,7 +165,7 @@ def seed_if_empty(session: Session) -> None:
     if session.scalar(select(Patch.id).limit(1)) is not None:
         return
     patch = Patch(name="Covens", is_current=True, notes="Initial data from the Garish Power spreadsheet.")
-    patch.garish_outcomes = [GarishOutcome(name=n, base_type=b) for n, b in GARISH_OUTCOMES]
+    patch.garish_outcomes = garish_rows()
     patch.t0_uniques = t0_rows()
     patch.kingsmarch_rewards = kingsmarch_rows()
     session.add(patch)

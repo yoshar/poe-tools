@@ -10,7 +10,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - **T0 Uniques**: the current price of every tier 0 unique (the rarest drop tier), in divines and chaos, with
   search and sortable columns. The list of T0s comes from the PoE Wiki's
   [analysis of unique item tiers](https://www.poewiki.net/wiki/Guide:Analysis_of_unique_item_tiers) and is
-  game data you maintain per patch in `/admin`. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
+  updated from it every week. Only plain copies are priced (no Foulborn, corrupted, 5L/6L or
   foil lines); variants such as Mageblood's flask count get one row each.
 - **Kingsmarch Shipping**: which port to ship to for a given shipment value, priced from poe.ninja's Tattoo and
   Runegraft exchange. Runegraft/tattoo count depends only on raw shipment value (about 1 runegraft per 400k, max 100;
@@ -44,6 +44,11 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   start of a league, open `/admin`, start a new patch (it copies the current one), and change what the patch notes
   changed. The patch page shows what changed since the previous patch, and lists can be exported/imported as CSV.
 
+- **PoE Wiki data** comes through its [data query API](https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API)
+  (`app/wiki.py`). Once a week, the current patch's Garish Power jewels, T0 uniques and Kingsmarch pools are updated with
+  whatever changed on the wiki. Anything you edited, added or removed in `/admin` stays as you left it. The Kingsmarch
+  shipment values and the gem corruption odds are compared with the wiki, and differences are listed in `/admin`, where
+  you can also start an update by hand. The wiki's firewall refuses some data centers, so a hosted copy may not get through.
 - **Gem data** poe.ninja doesn't have (experience, max levels, tooltips, which gems vendors sell) is in
   `app/data/gems.json`. It comes from the game files, by way of RePoE and exile-leveling. Run
   `python -m app.update_gem_data` when a patch adds or changes gems; gems missing from it show no experience or tooltip.
@@ -104,7 +109,8 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `ADMIN_PASSWORD` | unset | Password for `/admin`. Admin is off when unset. |
 | `NINJA_USER_AGENT` | `poe-tools/0.1 (...)` | poe.ninja asks for a descriptive User-Agent; add a contact URL |
 | `FETCH_INTERVAL_MINUTES` | 30 | How often to pull poe.ninja (its PoE1 data changes about every 15 min) |
-| `RUN_SCHEDULER` | true | Turn off the background fetch (tests do) |
+| `WIKI_INTERVAL_DAYS` | 7 | How often to update from the PoE Wiki |
+| `RUN_SCHEDULER` | true | Turn off the background fetches (tests do) |
 | `LOW_LISTING_THRESHOLD` | 10 | Fewer listings than this marks a price as weak |
 | `PRICE_FLOOR_CHAOS` | 1 | Prices at or below this are flagged as at the floor |
 | `LOW_CARD_VOLUME_CHAOS` | 500 | Card trade volume below this flags the ninja card price |

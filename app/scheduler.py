@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -7,6 +7,8 @@ from .config import settings
 from .db import SessionLocal
 from .ingest import run_fetch
 from .ninja import NinjaClient
+from .wiki import WikiClient
+from .wiki_sync import is_due, run_sync
 
 log = logging.getLogger(__name__)
 _client: NinjaClient | None = None
@@ -21,6 +23,18 @@ def fetch_job() -> None:
         log.info("poe.ninja fetch ok=%s\n%s", entry.ok, entry.message)
 
 
+def wiki_job() -> None:
+    with SessionLocal() as session:
+        if not is_due(session):
+            return
+        client = WikiClient()
+        try:
+            entry = run_sync(session, client)
+        finally:
+            client.close()
+        log.info("wiki sync ok=%s\n%s", entry.ok, entry.message)
+
+
 def start_scheduler() -> BackgroundScheduler:
     sched = BackgroundScheduler(timezone="UTC")
     sched.add_job(
@@ -31,6 +45,15 @@ def start_scheduler() -> BackgroundScheduler:
         max_instances=1,
         coalesce=True,
         id="ninja_fetch",
+    )
+    sched.add_job(
+        wiki_job,
+        "interval",
+        hours=6,  # only checks whether a sync is due, so restarts and failures don't push it back a week
+        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=1),  # after the first fetch has set the league
+        max_instances=1,
+        coalesce=True,
+        id="wiki_sync",
     )
     sched.start()
     return sched
