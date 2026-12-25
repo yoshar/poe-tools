@@ -141,7 +141,7 @@
     $("summary").textContent = `${market.league} · all prices in chaos · updated ${ago(market.prices_updated_at)}`;
     if (market.vaal_orb_ninja != null) $("vaal_cost").placeholder = price(market.vaal_orb_ninja, 2) + " (poe.ninja)";
     if (market.lens_ninja != null) $("lens_cost").placeholder = price(market.lens_ninja, 1) + " (poe.ninja)";
-    $("gem-names").innerHTML = market.gems.map((g) => `<option value="${esc(g.name)}"></option>`).join("");
+    picker.set(market.gems.map((g) => ({ name: g.name, icon: g.item.icon })));
     marketTable.set(market.gems);
     if (!$("gem").value) {
       const top = market.gems.find((g) => !g.unreliable && !g.gamble) || market.gems[0];
@@ -182,19 +182,19 @@
   if (query.get("gem")) $("gem").value = query.get("gem");
   $("costs").addEventListener("submit", (e) => e.preventDefault());
   $("start").addEventListener("change", loadGem);
-  $("gem").addEventListener("input", () => {
+  const newGem = () => {
     $("start").value = "";
     $("gem_cost").value = ""; // the old gem's price doesn't fit the new one
-    soonGem();
-  });
+  };
+  const picker = Picker.create($("gem"), { onPick: () => (newGem(), loadGem()) });
+  $("gem").addEventListener("input", () => (newGem(), soonGem()));
   $("gem_cost").addEventListener("input", soonGem);
   for (const id of ["show-weak", "show-gambles"]) $(id).addEventListener("change", marketTable.render);
   $("market").addEventListener("click", (e) => {
     const b = e.target.closest("[data-gem]");
     if (!b) return;
     $("gem").value = b.dataset.gem;
-    $("start").value = "";
-    $("gem_cost").value = "";
+    newGem();
     loadGem();
     $("calculator").scrollIntoView({ behavior: "smooth" });
   });

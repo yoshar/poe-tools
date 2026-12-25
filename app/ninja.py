@@ -21,6 +21,9 @@ CATEGORIES: list[tuple[str, str]] = [
     ("UniqueFlask", "item"),
     ("IncursionTemple", "item"),  # Doryani's Institute temples, for the Lapidary Lens
     ("SkillGem", "item"),  # skill, support, Vaal and awakened gems, one line per level/quality/corruption
+    # Kingsmarch shipping rewards.
+    ("Tattoo", "exchange"),
+    ("Runegraft", "exchange"),
 ]
 UNIQUE_CATEGORIES = ["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel"]
 KIND = dict(CATEGORIES)
@@ -191,7 +194,14 @@ def parse_exchange_overview(data: dict) -> CategoryResult:
                 divine_value=(chaos / chaos_per_divine) if (chaos is not None and chaos_per_divine) else None,
                 listing_count=None,
                 volume_chaos=vol * to_chaos if vol is not None else None,
-                icon=meta.get("icon"),
+                icon=meta.get("icon") or _exchange_icon(meta.get("image")),
             )
         )
     return CategoryResult(lines=lines, chaos_per_divine=chaos_per_divine)
+
+
+def _exchange_icon(image: str | None) -> str | None:
+    """Exchange items give a path like /gen/image/...png, served from the PoE CDN."""
+    if not image:
+        return None
+    return "https://web.poecdn.com" + image if image.startswith("/") else image

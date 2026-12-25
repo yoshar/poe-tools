@@ -2,7 +2,7 @@
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .models import GarishOutcome, Patch, T0Unique
+from .models import GarishOutcome, KingsmarchReward, Patch, T0Unique
 
 
 def current_patch(session: Session) -> Patch | None:
@@ -14,6 +14,10 @@ def copy_patch(session: Session, source: Patch, name: str, make_current: bool = 
     new.garish_outcomes = [GarishOutcome(name=o.name, base_type=o.base_type) for o in source.garish_outcomes]
     new.t0_uniques = [
         T0Unique(name=u.name, base_type=u.base_type, item_class=u.item_class, note=u.note) for u in source.t0_uniques
+    ]
+    new.kingsmarch_rewards = [
+        KingsmarchReward(port=r.port, name=r.name, weight=r.weight, effect=r.effect, note=r.note)
+        for r in source.kingsmarch_rewards
     ]
     session.add(new)
     session.flush()
@@ -41,3 +45,14 @@ def t0_diff(patch: Patch, previous: Patch | None) -> dict[str, list[str]]:
     if previous is None:
         return {"added": [], "removed": []}
     return _diff({u.name for u in patch.t0_uniques}, {u.name for u in previous.t0_uniques})
+
+
+def _reward_key(r: KingsmarchReward) -> str:
+    return f"{r.port}: {r.name} ({r.weight:g})"
+
+
+def kingsmarch_diff(patch: Patch, previous: Patch | None) -> dict[str, list[str]]:
+    """Added/removed pool entries; a changed weight shows as one removed and one added."""
+    if previous is None:
+        return {"added": [], "removed": []}
+    return _diff({_reward_key(r) for r in patch.kingsmarch_rewards}, {_reward_key(r) for r in previous.kingsmarch_rewards})

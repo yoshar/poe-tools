@@ -19,10 +19,10 @@
 <section id="calculator">
   <h2>Calculator</h2>
   <div class="controls">
-    <label for="gem">Gem
-      <input type="search" id="gem" list="gem-names" placeholder="Type a gem name" autocomplete="off">
-    </label>
-    <datalist id="gem-names"></datalist>
+    <div class="picker">
+      <label for="gem">Gem</label>
+      <input type="search" id="gem" placeholder="Type a gem name" autocomplete="off" spellcheck="false">
+    </div>
     <label for="start">Corrupt it at
       <select id="start"><option value="">Best level</option></select>
     </label>
@@ -82,4 +82,5 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('gem_table.js') }}"></script>
+<script src="{{ static_url('picker.js') }}"></script>
 <script src="{{ static_url('gems.js') }}"></script>{% endblock %}
