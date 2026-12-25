@@ -2,10 +2,10 @@
 
 Corruption rules (PoE 3.30), kept per patch in `Patch.gem_rules` and editable in /admin:
 
-* **Vaal Orb** on a gem rolls one of four results: nothing, level +1/-1, quality -10 to +10 points,
+* **Vaal Orb** on a gem rolls one of four results: nothing, level +1/-1, quality up or down by 1 to 10 points,
   or the Vaal version of the gem (nothing happens if there isn't one).
 * **Lapidary Lens** (Doryani's Institute, tier 3) corrupts an already corrupted gem a second time, with
-  the same results except that "nothing" is replaced by destroying the gem. One temple does one gem, so a use costs what a temple does.
+  the same results except that "nothing" is replaced by destroying the gem and a quality roll can be 0. One temple does one gem, so a use costs what a temple does.
 * A corrupted gem never goes above its maximum level + 1, or above 23% quality.
 * The quality of some exceptional support gems only adds experience, so quality results change nothing for them.
 
@@ -27,7 +27,7 @@ from ..models import ItemPrice, League, Patch
 
 QUALITY_CAP = 23
 START_QUALITY = 20  # quality a gem normally has before it's corrupted
-QUALITY_ROLL = 10  # a quality result moves it by -10..+10 points, each equally likely
+QUALITY_ROLL = 10  # a quality result moves it by up to this many points either way, each equally likely
 TEMPLE = "Doryani's Institute (Tier 3)"  # poe.ninja's name for a temple with a Lapidary Lens; one gem per temple
 # Vaal gems that aren't just "Vaal " + the skill's name.
 VAAL_NAMES = {
@@ -113,8 +113,10 @@ def corrupt(
     out[State(max(s.level - 1, 1), s.quality, s.vaal)] += half
 
     if quality_matters:
-        each = quality / total / (2 * QUALITY_ROLL + 1)
-        for d in range(-QUALITY_ROLL, QUALITY_ROLL + 1):
+        # The wiki: a Vaal Orb adds or subtracts 1 to 10, the lens rolls anywhere from -10 to +10.
+        rolls = [d for d in range(-QUALITY_ROLL, QUALITY_ROLL + 1) if d or lens]
+        each = quality / total / len(rolls)
+        for d in rolls:
             out[State(s.level, min(max(s.quality + d, 0), QUALITY_CAP), s.vaal)] += each
     else:
         out[s] += quality / total

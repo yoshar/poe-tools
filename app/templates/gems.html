@@ -67,10 +67,10 @@
     "Any" level or quality means a worse copy sells for about the same, so only the other number matters.</li>
   <li>Where 23% quality is what sells, a level 1 gem is often the cheaper way to roll for it.</li>
   <li>A Vaal Orb has a {{ rules.nothing|round|int }}% chance to do nothing, {{ rules.level|round|int }}% to change the level by 1 (half up, half down),
-    {{ rules.quality|round|int }}% to change quality by -10 to +10 points, and {{ rules.vaal|round|int }}% to turn the gem into its Vaal version (nothing happens if it has none).
+    {{ rules.quality|round|int }}% to raise or lower quality by 1 to 10 points, and {{ rules.vaal|round|int }}% to turn the gem into its Vaal version (nothing happens if it has none).
     Gems never go more than 1 above their maximum level, or above 23% quality.</li>
   <li>The <a href="https://www.poewiki.net/wiki/Doryani%27s_Institute" target="_blank" rel="noopener">Lapidary Lens</a> corrupts an already corrupted gem again with the same results,
-    except that it has a {{ rules.lens_destroy|round|int }}% chance to destroy the gem and never does nothing. Each temple does one gem.
+    except that it has a {{ rules.lens_destroy|round|int }}% chance to destroy the gem instead of doing nothing, and its quality roll can also come out as 0. Each temple does one gem.
     The "Double corrupt" columns only do it on results where that beats selling,
     and show a dash when it never does.</li>
   <li>poe.ninja only prices common level and quality combinations. Anything else uses the best gem that is no better, such as a 20/0 for a 20/14.
