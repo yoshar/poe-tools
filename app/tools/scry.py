@@ -6,7 +6,7 @@ A Scrying Orb puts one map's cards on another map, so layout doesn't matter: map
 
 Cards that can drop in every map are left out, because they add the same to each. Every card
 listed for a map drops anywhere in it, but cards with the game's boss tag never come out of stacked decks, so there is
-no weight data for them. They aren't counted, except the ones in ASSUMED_WEIGHTS.
+no weight data for them. They aren't counted, except the ones given an assumed weight in /admin.
 
 A card that gives a fixed amount of a currency is worth that currency's price times the amount, divided by the stack
 size. Its own market price is ignored: hardly anyone trades these cards, they just turn them in.
@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..card_art import card_art
 from ..config import settings
 from ..items import item_view
-from ..models import DivCard, DropLeague, ItemPrice, League
+from ..models import DivCard, DropLeague, ItemPrice, League, Patch
 from ..patches import current_patch
 
 DEFAULT_MIN_PRICE = 4.5  # chaos; cheaper cards usually aren't worth picking up
@@ -38,9 +38,9 @@ ANCHOR, ANCHOR_WEIGHT = "Rain of Chaos", 121400
 # drift a few percent between leagues as other cards come and go, which the factor lets through.
 CHANGED_FACTOR = 1.25
 CHANGED_SIGMA = 4
-# Weights for cards stacked decks can't show, used only while there is no data. Both are Yosha's, 2026-12-25: Damnation
-# is the community consensus, Fire Of Unknown Origin an estimate.
-ASSUMED_WEIGHTS = {"Damnation": 1.0, "Fire Of Unknown Origin": 10.0}
+# Weights for cards stacked decks can't show, used only while there is no data. A patch has its own list once it is edited
+# in /admin. Both of these are Yosha's, 2026-12-25: Damnation is the community consensus, Fire Of Unknown Origin an estimate.
+DEFAULT_ASSUMED_WEIGHTS = {"Damnation": 1.0, "Fire Of Unknown Origin": 10.0}
 # People gamble on cards for these, so the cards sell for more than the reward is worth. They keep their market price.
 GAMBLED_REWARDS = {"Mirror of Kalandra", "Mirror Shard"}
 FEW_TRADED = 10  # a reward currency with fewer units traded than this gets a warning; the card still counts
@@ -52,7 +52,7 @@ class Weight:
     weight: float
     seen: int  # stacked deck cards behind it
     changed: bool = False  # reweighted this league, so only this league's data is used
-    assumed: bool = False  # from ASSUMED_WEIGHTS, not from data
+    assumed: bool = False  # set by hand, not from data
 
 
 @dataclass
@@ -207,6 +207,29 @@ def rank_maps(maps: list[tuple[str, list[CardRow]]]) -> list[MapRow]:
     return out
 
 
+def assumed_weights(patch: Patch | None) -> dict[str, float]:
+    return patch.assumed_weights if patch is not None and patch.assumed_weights is not None else DEFAULT_ASSUMED_WEIGHTS
+
+
+def cards_without_data(session: Session, patch: Patch, league: League | None) -> list[dict]:
+    """For /admin: the scryable maps' cards that have no weight data, plus every card with an assumed weight."""
+    measured = combine_weights(list(session.scalars(select(DropLeague))))
+    assumed = assumed_weights(patch)
+    maps: dict[str, list[str]] = {name: [] for name in assumed}
+    for m in patch.scry_maps:
+        if m.scryable and not m.removed:
+            for c in m.cards:
+                if c in assumed or (measured and c not in measured):
+                    maps.setdefault(c, []).append(m.name)
+    prices = {}
+    if league is not None:
+        cards = select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == "DivinationCard")
+        prices = {p.name: p.chaos_value for p in session.scalars(cards)}
+    rows = [{"name": n, "maps": where, "price": prices.get(n), "weight": assumed.get(n), "measured": n in measured}
+            for n, where in maps.items()]
+    return sorted(rows, key=lambda r: (r["weight"] is None, -(r["price"] or 0), r["name"]))
+
+
 def evaluate_for_league(
     session: Session, league: League, min_price: float = DEFAULT_MIN_PRICE, skip_weak: bool = True
 ) -> dict:
@@ -220,7 +243,7 @@ def evaluate_for_league(
     leagues = list(session.scalars(select(DropLeague).order_by(DropLeague.generated_at)))
     weights = combine_weights(leagues)
     if weights:
-        for name, w in ASSUMED_WEIGHTS.items():
+        for name, w in assumed_weights(patch).items():
             weights.setdefault(name, Weight(w, 0, assumed=True))
     infos = {c.name: c for c in session.scalars(select(DivCard))}
     maps = []

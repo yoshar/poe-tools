@@ -162,6 +162,31 @@ def test_cards_without_data_count_at_an_assumed_weight(client, session):
     assert "Damnation is counted at a weight of 1, Fire Of Unknown Origin is counted at a weight of 10" in client.get("/tools/scry").text
 
 
+def test_assumed_weights_are_edited_in_admin(client, session):
+    client.post("/admin/login", data={"password": "test-pass"})
+    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"], "Villa": ["Fire Of Unknown Origin"]})
+    patch = session.scalar(select(Patch).where(Patch.is_current))
+    url = f"/admin/patches/{patch.id}/scry"
+    page = client.get(url).text
+    assert all(f'aria-label="Weight of {c}"' in page for c in ("Damnation", "Fire Of Unknown Origin", "The Mayor"))
+    assert 'aria-label="Weight of The Doctor"' not in page and 'value="10"' in page
+
+    form = {"card": ["Damnation", "Fire Of Unknown Origin", "The Mayor"], "weight": ["2.5", "", "4"]}
+    assert client.post(f"{url}/weights", data=form, follow_redirects=False).status_code == 303
+    data = client.get("/api/tools/scry").json()
+    assert card(data, "Necropolis", "Damnation")["weight"] == 2.5
+    assert card(data, "Phantasmagoria", "The Mayor")["weight"] == 4
+    assert card(data, "Villa", "Fire Of Unknown Origin")["status"] == "no_data"
+    for bad in ("x", "-1", "nan"):
+        assert client.post(f"{url}/weights", data={"card": ["Damnation"], "weight": [bad]}).status_code == 400
+    session.expire_all()
+    assert copy_patch(session, patch, "Next").assumed_weights == {"Damnation": 2.5, "The Mayor": 4}
+    session.rollback()
+    client.post(f"{url}/weights", data={"card": ["Damnation"], "weight": [""]})  # none at all doesn't bring back the defaults
+    assert card(client.get("/api/tools/scry").json(), "Necropolis", "Damnation")["status"] == "no_data"
+    assert "is counted at a weight" not in client.get("/tools/scry").text
+
+
 def test_measured_weight_beats_the_assumed_one(client, session):
     sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"]})
     seen = [fx.LEAGUES[0], fx.LEAGUES[1] | {"counts": fx.LEAGUES[1]["counts"] | {"Damnation": 70}, "generated_at": "2026-12-31"}]
