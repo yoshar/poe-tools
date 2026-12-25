@@ -18,6 +18,30 @@
 </p>
 {% endif %}
 
+<h2 id="weights">Assumed card weights</h2>
+<p class="muted small">Cards that never come out of stacked decks, so nobody has measured how often they drop. Give one a
+  weight to count it on the scry page, or leave it empty to leave it out. For scale, The Doctor is about 13 and House of
+  Mirrors about 2 in Covens. New cards without data show up here by themselves, and measured data replaces a weight as soon as there is any.</p>
+<form method="post" action="/admin/patches/{{ patch.id }}/scry/weights">
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Card</th><th>Maps</th><th class="num">Price (c)</th><th>Weight</th></tr></thead>
+  <tbody>
+  {% for w in weights %}
+    <tr>
+      <td>{{ w.name }}{% if w.measured %} <span class="tag" title="Stacked decks have shown this card, so the weight here isn't used">has data now</span>{% endif %}</td>
+      <td class="small">{{ w.maps | join(", ") or "none that can be scried" }}</td>
+      <td class="num">{{ "{:,.0f}".format(w.price) if w.price is not none else "no trades" }}</td>
+      <td><input type="hidden" name="card" value="{{ w.name }}">
+        <input type="number" name="weight" min="0" step="any" value="{{ '%.10g'|format(w.weight) if w.weight is not none }}" placeholder="not counted" aria-label="Weight of {{ w.name }}"></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<button type="submit">Save weights</button>
+</form>
+
 <h2>Add a map</h2>
 <form method="post" action="/admin/patches/{{ patch.id }}/scry" class="inline">
   <input name="name" placeholder="Map name" required>
