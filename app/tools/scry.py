@@ -4,8 +4,9 @@ A Scrying Orb puts one map's cards on another map, so layout doesn't matter: map
 
     score = sum over the map's own cards of (drop weight x price), shown with the best map at 100
 
-Cards that can drop in every map are left out, because they add the same to each. Boss-only cards never come out of
-stacked decks, so nothing is known about how often they drop and they aren't counted either.
+Cards that can drop in every map are left out, because they add the same to each. Every card
+listed for a map drops anywhere in it, but cards with the game's boss tag never come out of stacked decks, so there is
+no weight data for them. They aren't counted, except the ones in ASSUMED_WEIGHTS.
 
 Drop weights come from wraeclast.cards' stacked deck counts, all leagues added together. Stacked decks flatten the
 odds: a card comes out of them in proportion to its drop weight to the power 2/3, so weight = share ^ 1.5. That is
@@ -32,6 +33,9 @@ ANCHOR, ANCHOR_WEIGHT = "Rain of Chaos", 121400
 # drift a few percent between leagues as other cards come and go, which the factor lets through.
 CHANGED_FACTOR = 1.25
 CHANGED_SIGMA = 4
+# Weights for cards stacked decks can't show, used only while there is no data. Damnation: Yosha, 2026-12-25, from
+# community consensus.
+ASSUMED_WEIGHTS = {"Damnation": 1.0}
 FEW_SEEN = 30  # fewer sightings than this leaves the weight off by 25% or more either way
 
 
@@ -40,18 +44,20 @@ class Weight:
     weight: float
     seen: int  # stacked deck cards behind it
     changed: bool = False  # reweighted this league, so only this league's data is used
+    assumed: bool = False  # from ASSUMED_WEIGHTS, not from data
 
 
 @dataclass
 class CardRow:
     name: str
-    status: str  # counted, cheap, boss, disabled, unpriced, weak (left out on request)
+    status: str  # counted, cheap, no_data, disabled, unpriced, weak (left out on request)
     price: float | None
     weight: float | None
     value: float = 0.0
     share: float = 0.0
     warnings: list[str] = field(default_factory=list)
     changed: bool = False
+    assumed: bool = False
     item: dict = field(default_factory=dict)
 
 
@@ -116,9 +122,9 @@ def rate_card(
         row.status = "disabled"
         return row
     if weight is None:
-        row.status = "boss"
+        row.status = "no_data"
         return row
-    row.changed = weight.changed
+    row.changed, row.assumed = weight.changed, weight.assumed
     if chaos is None:
         row.status = "unpriced"
         return row
@@ -128,7 +134,7 @@ def rate_card(
     thin = price.volume_chaos is not None and price.volume_chaos < settings.low_card_volume_chaos
     if thin:
         row.warnings.append(f"Only {price.volume_chaos:,.0f}c traded, so this price is unreliable")
-    if weight.seen < FEW_SEEN:
+    if weight.seen < FEW_SEEN and not weight.assumed:
         row.warnings.append(f"Only seen {weight.seen} times in stacked decks, so its drop weight is rough")
     if thin and skip_weak:
         row.status = "weak"
@@ -167,6 +173,9 @@ def evaluate_for_league(
     }
     leagues = list(session.scalars(select(DropLeague).order_by(DropLeague.generated_at)))
     weights = combine_weights(leagues)
+    if weights:
+        for name, w in ASSUMED_WEIGHTS.items():
+            weights.setdefault(name, Weight(w, 0, assumed=True))
     infos = {c.name: c for c in session.scalars(select(DivCard))}
     maps = []
     for m in patch.scry_maps if patch else []:

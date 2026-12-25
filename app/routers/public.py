@@ -233,7 +233,7 @@ def scry_page(request: Request, session: Session = Depends(get_session)):
     return templates.TemplateResponse(
         request,
         "scry.html",
-        {"league": current_league(session), "min_price": scry.DEFAULT_MIN_PRICE, "few_seen": scry.FEW_SEEN,
+        {"league": current_league(session), "min_price": scry.DEFAULT_MIN_PRICE, "few_seen": scry.FEW_SEEN, "assumed": scry.ASSUMED_WEIGHTS,
          "low_volume": f"{settings.low_card_volume_chaos:,.0f}"},
     )
 

@@ -4,18 +4,18 @@
   const { price, pct, ago } = GemTable;
   const esc = Items.esc;
 
-  const WHY = { cheap: "", boss: "boss only", disabled: "doesn't drop", unpriced: "no trades", weak: "weak price" };
+  const WHY = { cheap: "", no_data: "no weight data", disabled: "doesn't drop", unpriced: "no trades", weak: "weak price" };
   const wiki = (name) => "https://www.poewiki.net/wiki/" + encodeURIComponent((name + " Map").replace(/ /g, "_"));
   const weight = (w) => (w == null ? "–" : w < 10 ? w.toFixed(1) : price(w, 0));
   const score = (s) => (s > 0 && s < 1 ? "<1" : s.toFixed(0));
 
   const counted = (c) => `<div class="scry-card">
-      <span>${Items.link(c.item, { warnings: c.warnings })}${c.changed ? ' <span class="tag" title="Its drop weight changed this league">New weight</span>' : ""}</span>
+      <span>${Items.link(c.item, { warnings: c.warnings })}${c.changed ? ' <span class="tag" title="Its drop weight changed this league">New weight</span>' : ""}${c.assumed ? ' <span class="tag" title="There is no drop data for this card. The weight is the community consensus.">Assumed weight</span>' : ""}</span>
       <span class="num">${price(c.price)}</span><span class="num">${weight(c.weight)}</span><span class="num">${pct(c.share)}</span></div>`;
   function others(cards) {
     if (!cards.length) return "";
     const one = (c) => {
-      const why = [c.price == null || c.status === "boss" ? "" : price(c.price) + "c", WHY[c.status]].filter(Boolean).join(", ");
+      const why = [c.price == null ? "" : price(c.price) + "c", WHY[c.status]].filter(Boolean).join(", ");
       return `<a class="scry-other" href="${esc(c.item.wiki_url)}" target="_blank" rel="noopener" data-item="${esc(
         JSON.stringify({ name: c.name, base_type: c.item.base_type, details: c.item.details })
       )}">${esc(c.name)}</a>${why ? ` (${why})` : ""}`;

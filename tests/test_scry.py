@@ -16,7 +16,7 @@ from tests.conftest import fake_ninja_transport
 from tests.fixtures import scry as fx
 
 PRICES = {"The Doctor": (5700, 120000), "Rebirth and Renewal": (230, 5000), "Brush, Paint and Palette": (5, 100),
-          "Rain of Chaos": (0.3, 9000), "Her Mask": (300, 5000), "The Mayor": (900, 5000)}
+          "Rain of Chaos": (0.3, 9000), "Her Mask": (300, 5000), "The Mayor": (900, 5000), "Damnation": (20000, 40000)}
 
 
 @pytest.fixture(autouse=True)
@@ -142,9 +142,26 @@ def test_ranks_scryable_maps(client):
     rebirth = card(data, "Burial Chambers", "Rebirth and Renewal")
     assert rebirth["changed"] and rebirth["warnings"]  # seen 16 times
     assert card(data, "Burial Chambers", "Her Mask")["status"] == "disabled"
-    assert card(data, "Phantasmagoria", "The Mayor")["status"] == "boss"
+    assert card(data, "Phantasmagoria", "The Mayor")["status"] == "no_data"
     assert card(data, "Filler 1", "Rain of Chaos")["status"] == "cheap"
     assert data["weights"]["leagues"] == ["Allflame", "Covens"] and data["weights"]["cards_seen"] == 2_000_000
+
+
+def test_damnation_counts_at_an_assumed_weight(client, session):
+    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"]})
+    data = client.get("/api/tools/scry").json()
+    damnation = card(data, "Necropolis", "Damnation")
+    assert damnation["assumed"] and damnation["weight"] == 1 and damnation["status"] == "counted"
+    assert damnation["value"] == 20000 and not damnation["warnings"]
+    assert "Damnation is counted at a weight of 1" in client.get("/tools/scry").text
+
+
+def test_measured_weight_beats_the_assumed_one(client, session):
+    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"]})
+    seen = [fx.LEAGUES[0], fx.LEAGUES[1] | {"counts": fx.LEAGUES[1]["counts"] | {"Damnation": 70}, "generated_at": "2026-12-31"}]
+    sync_drops(session, seen)
+    damnation = card(client.get("/api/tools/scry").json(), "Necropolis", "Damnation")
+    assert not damnation["assumed"] and damnation["weight"] > 5
 
 
 def test_cutoff_and_weak_prices(client):

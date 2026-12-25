@@ -29,7 +29,8 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   Ranks normal Atlas maps by drop weight x price of their own cards, with a price cutoff. Drop weights come from the
   stacked deck data of [wraeclast.cards](https://wraeclast.cards)
   ([Navali Creations](https://github.com/navali-creations/wraeclast-cards)), all leagues added together; a card that was
-  clearly reweighted or disabled in the running league uses only that league. Maps and their cards come from
+  clearly reweighted or disabled in the running league uses only that league. Boss-tagged cards have no stacked
+  deck data and are left out, except Damnation at an assumed weight of 1 (`ASSUMED_WEIGHTS`). Maps and their cards come from
   [poedb](https://poedb.tw/us/Divination_Cards#Areas) and can be edited in `/admin`.
 
 ## How it works
