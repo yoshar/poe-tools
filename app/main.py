@@ -53,6 +53,17 @@ def nav_league():
 
 templates.env.globals["nav_league"] = nav_league
 
+
+def nav_warning() -> str | None:
+    """Shown in the header of every page when a refresh failed, is late or found something to check."""
+    from .refreshes import header_warning
+
+    with SessionLocal() as session:
+        return header_warning(session)
+
+
+templates.env.globals["nav_warning"] = nav_warning
+
 STATIC_DIR = Path(__file__).parent / "static"
 
 

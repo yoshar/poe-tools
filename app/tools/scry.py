@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..card_art import card_art
 from ..config import settings
 from ..items import item_view
-from ..models import DivCard, DropLeague, ItemPrice, League, SourceSync
+from ..models import DivCard, DropLeague, ItemPrice, League
 from ..patches import current_patch
 
 DEFAULT_MIN_PRICE = 4.5  # chaos; cheaper cards usually aren't worth picking up
@@ -230,7 +230,6 @@ def evaluate_for_league(
                 rate_card(c, infos.get(c), prices.get(c), weights.get(c), min_price, skip_weak, currency) for c in m.cards
             ]
             maps.append((m.name, cards))
-    synced = session.get(SourceSync, "wraeclast.cards")
     now = running_league(leagues)
     return {
         "league": league.name,
@@ -242,7 +241,6 @@ def evaluate_for_league(
             "cards_seen": sum(lg.observed_total for lg in leagues),
             "leagues": [lg.name for lg in leagues],
             "running_league": now.name if now else None,
-            "updated_at": synced.succeeded_at.isoformat() if synced and synced.succeeded_at else None,
         },
         "maps": [asdict(m) for m in rank_maps(maps)] if weights else [],
     }

@@ -19,15 +19,15 @@ def roll(state=State(20, 20), max_level=20, has_vaal=True, quality_matters=True,
 
 def test_one_corruption_of_a_20_20_gem():
     out = roll()
-    assert out[State(20, 20)] == pytest.approx(0.25 + 0.25 / 21)  # nothing, or a quality roll of 0
+    assert out[State(20, 20)] == pytest.approx(0.25)  # nothing; quality always moves by at least 1
     assert out[State(21, 20)] == out[State(19, 20)] == pytest.approx(0.125)
     assert out[State(20, 20, True)] == pytest.approx(0.25)
-    assert out[State(20, 23)] == pytest.approx(0.25 * 8 / 21)  # +3 to +10 all stop at 23%
-    assert out[State(20, 21)] == out[State(20, 10)] == pytest.approx(0.25 / 21)
+    assert out[State(20, 23)] == pytest.approx(0.25 * 8 / 20)  # +3 to +10 all stop at 23%
+    assert out[State(20, 21)] == out[State(20, 10)] == pytest.approx(0.25 / 20)
 
 
 def test_overlapping_results_are_merged():
-    assert roll(has_vaal=False)[State(20, 20)] == pytest.approx(0.5 + 0.25 / 21)
+    assert roll(has_vaal=False)[State(20, 20)] == pytest.approx(0.5)
     empower = roll(State(3, 0), max_level=3, has_vaal=False, quality_matters=False)
     assert empower == pytest.approx({State(3, 0): 0.75, State(4, 0): 0.125, State(2, 0): 0.125})
 
@@ -35,8 +35,8 @@ def test_overlapping_results_are_merged():
 def test_caps_hold_on_a_second_corruption():
     out = roll(State(21, 23))
     assert max(s.level for s in out) == 21 and max(s.quality for s in out) == 23
-    assert out[State(21, 23)] == pytest.approx(0.25 + 0.125 + 0.25 * 11 / 21)  # nothing, blocked +1, blocked quality gain
-    assert roll(State(20, 20, True))[State(20, 20, True)] == pytest.approx(0.5 + 0.25 / 21)  # already the Vaal version
+    assert out[State(21, 23)] == pytest.approx(0.25 + 0.125 + 0.25 * 10 / 20)  # nothing, blocked +1, blocked quality gain
+    assert roll(State(20, 20, True))[State(20, 20, True)] == pytest.approx(0.5)  # already the Vaal version
 
 
 def test_the_lens_destroys_instead_of_doing_nothing():
@@ -70,11 +70,11 @@ def test_single_corruption_profit(client):
     g = gem(client, "Grace")
     assert g["kind"] == "Vaal" and g["input_label"] == "20/20" and g["input_cost"] == 20
     # Worse than 20% quality is priced as 20/0, and 21-22% as 20/20.
-    revenue = 0.25 * 16 + 0.125 * 200 + 0.125 * 4 + 0.25 * 40 + 0.25 / 21 * (8 * 60 + 3 * 16 + 10 * 6)
+    revenue = 0.25 * 16 + 0.125 * 200 + 0.125 * 4 + 0.25 * 40 + 0.25 / 20 * (8 * 60 + 2 * 16 + 10 * 6)
     assert g["single"]["revenue"] == pytest.approx(revenue)
     assert g["single"]["cost"] == 21  # gem + Vaal Orb
     assert g["single"]["profit"] == pytest.approx(revenue - 21)
-    assert g["single"]["chance_of_profit"] == pytest.approx(0.125 + 0.25 * 8 / 21 + 0.25)
+    assert g["single"]["chance_of_profit"] == pytest.approx(0.125 + 0.25 * 8 / 20 + 0.25)
     assert sum(o["chance"] for o in g["outcomes"]) == pytest.approx(1)
     assert sum(o["chance"] * o["profit"] for o in g["outcomes"]) == pytest.approx(g["single"]["profit"])
 
@@ -165,7 +165,7 @@ def test_quality_only_gems_start_at_level_1(client):
     g = gem(client, "Convocation")
     assert g["start_level"] == 1 and g["start_levels"] == [20, 1] and g["input_label"] == "1/20"
     assert [(o["level"], o["quality"]) for o in g["targets"]] == [("Any", "23%")]
-    assert g["single"]["profit"] == pytest.approx(0.25 * 8 / 21 * 440 - 6)
+    assert g["single"]["profit"] == pytest.approx(0.25 * 8 / 20 * 440 - 6)
     high = gem(client, "Convocation", start=20)
     assert high["start_level"] == 20 and high["input_cost"] == 50
     assert [(o["level"], o["quality"]) for o in high["targets"]] == [("Any", "23%")]

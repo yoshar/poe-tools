@@ -6,7 +6,7 @@
 <p class="muted small">Which divination cards drop in each map. <a href="https://poedb.tw/us/Divination_Cards#Areas" target="_blank" rel="noopener">poedb</a>
   is read once a week into the current patch. A map you change here keeps your version until poedb changes that map.</p>
 {% for s in syncs %}
-<p class="{{ 'warn' if s.succeeded_at != s.attempted_at else 'muted' }} small">{{ s.name }}, {{ s.attempted_at.strftime("%Y-%m-%d %H:%M") }} UTC: {{ s.message }}</p>
+<p class="{{ 'warn' if not s.ok else 'muted' }} small">{{ s.source }}, {{ s.started_at.strftime("%Y-%m-%d %H:%M") }} UTC: {{ s.message }}</p>
 {% endfor %}
 <form method="post" action="/admin/patches/{{ patch.id }}/scry/sync"><button type="submit">Update from poedb and wraeclast.cards now</button></form>
 

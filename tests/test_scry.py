@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app import scry_sources as src
 from app.card_art import EXCEPTIONS, card_art
 from app.ingest import run_fetch
-from app.models import DivCard, DropLeague, ItemPrice, Patch, ScryMap, SourceSync
+from app.models import DivCard, DropLeague, FetchLog, ItemPrice, League, Patch, ScryMap
 from app.ninja import NinjaClient
 from app.patches import copy_patch, scry_diff
 from app.seed import seed_if_empty
@@ -278,22 +278,45 @@ def test_map_gone_from_poedb_is_removed(client, session):
 
 def test_broken_pages_leave_the_data_alone(client, session):
     row = sync_poedb(session, filler=0)
-    assert row.message.startswith("Failed:") and row.succeeded_at != row.attempted_at
+    assert row.message.startswith("Failed:") and not row.ok
     assert scry_map(session, "Burial Chambers") is not None
     assert sync_drops(session, []).message.startswith("Failed:")
     assert client.get("/api/tools/scry").json()["maps"]
 
 
 def test_weekly_schedule(client, session):
-    row = session.get(SourceSync, "poedb")
-    assert src.is_due(None) and not src.is_due(row)
-    now = src.utcnow()
-    row.attempted_at = row.succeeded_at = now - timedelta(days=8)
-    assert src.is_due(row)
-    row.attempted_at = now - timedelta(hours=1)  # failed an hour ago: wait
-    assert not src.is_due(row)
-    row.attempted_at = now - timedelta(hours=7)
-    assert src.is_due(row)
+    def ran(hours_ago, ok=True):
+        session.add(FetchLog(source="poedb", started_at=src.utcnow() - timedelta(hours=hours_ago), ok=ok))
+        session.commit()
+        return src.is_due(session, "poedb")
+
+    assert not src.is_due(session, "poedb") and src.is_due(session, "never ran")
+    session.query(FetchLog).delete()
+    session.query(League).update({"first_seen_at": src.utcnow() - timedelta(days=30)})
+    assert ran(8 * 24)
+    assert not ran(1, ok=False)  # failed an hour ago: wait
+    session.query(FetchLog).delete()
+    assert ran(7, ok=False)
+    assert not ran(2)
+    session.query(League).update({"first_seen_at": src.utcnow()})  # a new league
+    assert src.is_due(session, "poedb")
+
+
+def test_reads_show_on_the_refreshes_page(client, session):
+    page = client.get("/refreshes").text
+    assert "wraeclast.cards" in page and "poedb" in page
+    sync_drops(session, [])
+    assert "lists no PoE1 leagues" in client.get("/refreshes").text
+    assert "Check wraeclast.cards" in client.get("/").text
+
+
+def test_map_of_unknown_kind_needs_a_look(client, session, monkeypatch):
+    monkeypatch.setattr(src, "MAX_LOOKUPS", 0)
+    run = sync_poedb(session, fx.MAPS | {"New Map": ["The Doctor"]})
+    assert run.ok and "CHECK: Can New Map be scried?" in run.message
+    scry_map(session, "New Map").scryable = True
+    session.commit()
+    assert "CHECK" not in sync_poedb(session, fx.MAPS | {"New Map": ["The Doctor"]}).message
 
 
 def test_new_patch_copies_maps(client, session):

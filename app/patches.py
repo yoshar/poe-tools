@@ -10,7 +10,8 @@ def current_patch(session: Session) -> Patch | None:
 
 
 def copy_patch(session: Session, source: Patch, name: str, make_current: bool = True) -> Patch:
-    new = Patch(name=name, copied_from_id=source.id, notes=f"Copied from {source.name}.", gem_rules=source.gem_rules)
+    new = Patch(name=name, copied_from_id=source.id, notes=f"Copied from {source.name}.", gem_rules=source.gem_rules,
+                wiki_data=source.wiki_data)
     new.garish_outcomes = [GarishOutcome(name=o.name, base_type=o.base_type) for o in source.garish_outcomes]
     new.t0_uniques = [
         T0Unique(name=u.name, base_type=u.base_type, item_class=u.item_class, note=u.note) for u in source.t0_uniques

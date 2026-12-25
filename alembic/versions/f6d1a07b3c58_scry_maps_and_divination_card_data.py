@@ -1,7 +1,7 @@
 """scry maps and divination card data
 
 Revision ID: f6d1a07b3c58
-Revises: e5b3d9f06c71
+Revises: f2d6a8c17b35
 Create Date: 2026-12-25 02:16:13.793246
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'f6d1a07b3c58'
-down_revision: Union[str, Sequence[str], None] = 'e5b3d9f06c71'
+down_revision: Union[str, Sequence[str], None] = 'f2d6a8c17b35'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -34,13 +34,6 @@ def upgrade() -> None:
     sa.Column('counts', sa.JSON(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
-    op.create_table('source_syncs',
-    sa.Column('name', sa.String(length=50), nullable=False),
-    sa.Column('attempted_at', sa.DateTime(timezone=True), nullable=False),
-    sa.Column('succeeded_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('message', sa.Text(), nullable=False),
-    sa.PrimaryKeyConstraint('name')
-    )
     op.create_table('scry_maps',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('patch_id', sa.Integer(), nullable=False),
@@ -58,6 +51,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table('scry_maps')
-    op.drop_table('source_syncs')
     op.drop_table('drop_leagues')
     op.drop_table('div_cards')

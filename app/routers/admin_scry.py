@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 
 from ..auth import require_admin
 from ..db import get_session
-from ..models import DivCard, Patch, ScryMap, SourceSync
+from ..models import DivCard, Patch, ScryMap
 from ..patches import scry_diff
-from ..scry_sources import sync_sources
+from ..scry_sources import SOURCES, last_run, sync_sources
 from ..templating import templates
 from .admin import _back, _get_patch
 
@@ -55,7 +55,7 @@ def scry_page(request: Request, patch_id: int, session: Session = Depends(get_se
                 for m in patch.scry_maps
             ],
             "known": sorted(known),
-            "syncs": list(session.scalars(select(SourceSync).order_by(SourceSync.name))),
+            "syncs": [run for name, _, _ in SOURCES if (run := last_run(session, name))],
         },
     )
 

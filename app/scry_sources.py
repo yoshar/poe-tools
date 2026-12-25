@@ -17,8 +17,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import DivCard, DropLeague, Patch, ScryMap, SourceSync, utcnow
+from .ingest import current_league
+from .models import DivCard, DropLeague, FetchLog, Patch, ScryMap, utcnow
 from .patches import current_patch
+from .refreshes import CHECK
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +29,7 @@ CARDS_PAGE = "Divination_Cards"
 WRAECLAST_URL = "https://wraeclast.cards"
 SNAPSHOT_FILE = Path(__file__).parent / "data" / "scry_maps.json"
 
-SYNC_EVERY = timedelta(days=7)
+SYNC_EVERY = timedelta(days=7)  # also in REFRESHES in refreshes.py
 RETRY_AFTER = timedelta(hours=6)  # after a failed read
 MIN_AREAS = 60  # poedb lists about 135; far fewer means the page changed or came back incomplete
 MAX_LOOKUPS = 40  # map pages read in one sync, to find out what kind of map a new name is
@@ -239,10 +241,9 @@ def sync_poedb(session: Session, client: PoedbClient) -> str:
     kinds = find_kinds(page["areas"], known, client)
     n = apply_maps(patch, {name: _entry(kinds[name], a["cards"]) for name, a in page["areas"].items()})
     _store_cards(session, page["cards"])
-    unknown = sorted(name for name, k in kinds.items() if k == "unknown")
-    return f"{len(page['areas'])} maps: {n['added']} added, {n['changed']} changed, {n['removed']} removed" + (
-        f". Couldn't tell whether these can be scried: {', '.join(unknown)}" if unknown else ""
-    )
+    unknown = sorted(m.name for m in patch.scry_maps if m.kind == "unknown" and not m.scryable and not m.removed)
+    summary = f"{len(page['areas'])} maps: {n['added']} added, {n['changed']} changed, {n['removed']} removed"
+    return "\n".join([summary] + [f"{CHECK}Can {name} be scried? Tick it in Admin, or remove it" for name in unknown])
 
 
 # --------------------------------------------------------------- wraeclast.cards
@@ -296,22 +297,25 @@ def sync_wraeclast(session: Session, client: WraeclastClient) -> str:
 # ------------------------------------------------------------------------- running
 
 
-def _aware(t):
-    return t.replace(tzinfo=utcnow().tzinfo) if t is not None and t.tzinfo is None else t
+def last_run(session: Session, source: str, only_ok: bool = False) -> FetchLog | None:
+    runs = select(FetchLog).where(FetchLog.source == source).order_by(FetchLog.started_at.desc()).limit(1)
+    return session.scalar(runs.where(FetchLog.ok) if only_ok else runs)
 
 
-def is_due(row: SourceSync | None) -> bool:
-    if row is None:
+def is_due(session: Session, source: str) -> bool:
+    """After a week, or when a new league has started. A failed read is tried again after a while."""
+    last, good = last_run(session, source), last_run(session, source, only_ok=True)
+    if last is None:
         return True
-    now = utcnow()
-    if row.succeeded_at is not None and now - _aware(row.succeeded_at) < SYNC_EVERY:
-        return False
-    return now - _aware(row.attempted_at) >= RETRY_AFTER or row.succeeded_at == row.attempted_at
+    if not last.ok:
+        return utcnow() - last.started_at >= RETRY_AFTER
+    league = current_league(session)
+    return utcnow() - good.started_at >= SYNC_EVERY or (league is not None and league.first_seen_at > good.started_at)
 
 
-def run_sync(session: Session, name: str, sync, client) -> SourceSync:
-    """Run one source's sync. On failure the old data stays and the reason shows in /admin."""
-    now, ok = utcnow(), True
+def run_sync(session: Session, name: str, sync, client) -> FetchLog:
+    """Run one source's sync. On failure the old data stays and the reason shows on /refreshes."""
+    started, ok = utcnow(), True
     try:
         message = sync(session, client)
         session.commit()
@@ -319,13 +323,10 @@ def run_sync(session: Session, name: str, sync, client) -> SourceSync:
         session.rollback()
         ok, message = False, f"Failed: {exc}"
         log.exception("%s sync failed", name)
-    row = session.get(SourceSync, name) or SourceSync(name=name)
-    row.attempted_at, row.message = now, message
-    if ok:
-        row.succeeded_at = now
-    session.add(row)
+    entry = FetchLog(source=name, started_at=started, finished_at=utcnow(), ok=ok, message=message)
+    session.add(entry)
     session.commit()
-    return row
+    return entry
 
 
 SOURCES = [("poedb", sync_poedb, PoedbClient), ("wraeclast.cards", sync_wraeclast, WraeclastClient)]
@@ -333,7 +334,7 @@ SOURCES = [("poedb", sync_poedb, PoedbClient), ("wraeclast.cards", sync_wraeclas
 
 def sync_sources(session: Session, force: bool = False) -> None:
     for name, sync, make_client in SOURCES:
-        if not force and not is_due(session.get(SourceSync, name)):
+        if not force and not is_due(session, name):
             continue
         client = make_client()
         try:
