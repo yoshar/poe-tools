@@ -132,6 +132,12 @@ pre { margin: 0; white-space: pre-wrap; }
 .gem .tt-sep { background: linear-gradient(90deg, transparent, #1ba29b, transparent); }
 .tt-desc { color: #1ba29b; }
 .tt-mod + .tt-mod { margin-top: 2px; }
+/* divination cards: name over the picture, reward underneath */
+.item-tooltip.divcard { width: 261px; padding: 0; border: 2px solid #6b5a3e; border-radius: 6px; background: #14110d; }
+.tt-card-name { padding: 6px 10px; background: #cfc3a5; color: #1c150c; font-size: 16px; border-radius: 4px 4px 0 0; }
+.tt-art { padding: 10px 10px 0; }
+.tt-art img { display: block; width: 237px; height: 170px; background: #000; }
+.tt-reward { color: #e6dcc4; font-size: 15px; }
 /* --- sortable tables --- */
 table.sortable th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
 table.sortable th[data-key]:hover { color: var(--text); }

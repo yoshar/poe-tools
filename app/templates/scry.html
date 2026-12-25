@@ -27,6 +27,7 @@
   <li>Score adds up drop weight times price for the map's own cards. The best map is 100, so a map at 50 is worth half as much.</li>
   <li>This assumes a card drops as often as its weight says, whatever else is in the map.</li>
   <li>Cards that drop in every map are left out, since they add the same everywhere.</li>
+  <li><b>From reward</b>: a card that gives a fixed amount of a currency is priced at that currency divided by the stack size, since people turn these in instead of trading them. Cards for mirrors and mirror shards keep their market price.</li>
   <li><b>No weight data</b>: cards with the boss tag drop anywhere in the map but never come from stacked decks, so nobody has measured how often. They aren't counted.</li>
   <li><b>Assumed weight</b>: {% for name, w in assumed.items() %}{{ name }} is counted at a weight of {{ "%g"|format(w) }}{{ ", " if not loop.last }}{% endfor %}. That is the community consensus, not measured data.</li>
   <li>Only normal Atlas maps are listed. Unique, guardian, nightmare and other special maps can't be scried.</li>

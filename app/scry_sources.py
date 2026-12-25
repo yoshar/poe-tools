@@ -120,7 +120,9 @@ def parse_cards_page(html: str) -> dict:
             named = [a for a in box.find("a", "DivinationCard") if _clean(a.text())]
             if not named:
                 continue
-            stack = re.search(r"Stack Size:\s*\d+\s*/\s*(\d+)", box.text())
+            # Read line by line: across the whole box "1 / 7" runs into a reward like "3x Chaos Orb".
+            stacks = [re.search(r"Stack Size:\s*\d+\s*/\s*(\d+)", p.text()) for p in box.find("div", "property")]
+            stack = next((m for m in stacks if m), None)
             reward = [_clean(line) for mod in box.find("div", "explicitMod") for line in mod.text().split("\n")]
             cards[_clean(named[0].text())] = {
                 "stack_size": int(stack[1]) if stack else 1,

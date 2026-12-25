@@ -9,6 +9,10 @@ CARDS = {  # name: (stack size, reward html)
     "Rebirth and Renewal": (7, "Simplex Amulet"),
     "Rain of Chaos": (8, "Chaos Orb"),
     "The Mayor": (5, "Boss reward"),
+    "Brother's Gift": (1, "5x Divine Orb"),
+    "Three Faces in the Dark": (7, "3x Vaal Orb"),
+    "House of Mirrors": (9, "Mirror of Kalandra"),
+    "Emperor's Luck": (5, "5x Currency"),
 }
 DISABLED = {"Her Mask": (4, "Disabled")}
 MAPS = {

@@ -6,12 +6,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import scry_sources as src
+from app.card_art import EXCEPTIONS, card_art
 from app.ingest import run_fetch
-from app.models import DropLeague, Patch, ScryMap, SourceSync
+from app.models import DivCard, DropLeague, ItemPrice, Patch, ScryMap, SourceSync
 from app.ninja import NinjaClient
 from app.patches import copy_patch, scry_diff
 from app.seed import seed_if_empty
-from app.tools.scry import combine_weights
+from app.tools.scry import Weight, combine_weights, rate_card
 from tests.conftest import fake_ninja_transport
 from tests.fixtures import scry as fx
 
@@ -71,6 +72,7 @@ def test_reads_poedb_page():
     assert page["areas"]["Burial Chambers"] == {"page": "Burial_Chambers", "cards": ["The Doctor", "Rebirth and Renewal", "Her Mask"]}
     assert page["cards"]["The Doctor"] == {"stack_size": 8, "reward": "Headhunter", "disabled": False}
     assert page["cards"]["Brush, Paint and Palette"]["reward"] == "Level 1 Gem\nCorrupted"
+    assert page["cards"]["Three Faces in the Dark"] == {"stack_size": 7, "reward": "3x Vaal Orb", "disabled": False}
     assert page["cards"]["Her Mask"]["disabled"]
 
 
@@ -138,7 +140,8 @@ def test_ranks_scryable_maps(client):
     assert sum(c["share"] for c in best["cards"]) == pytest.approx(1)
     doctor = card(data, "Burial Chambers", "The Doctor")
     assert doctor["value"] == pytest.approx(doctor["weight"] * 5700)
-    assert doctor["item"]["details"] == {"stack_size": 8, "explicit": ["Headhunter"]}
+    assert doctor["item"]["details"] == {"card": {
+        "art": "https://web.poecdn.com/image/divination-card/TheDoctor.png", "stack_size": 8, "reward": ["Headhunter"]}}
     rebirth = card(data, "Burial Chambers", "Rebirth and Renewal")
     assert rebirth["changed"] and rebirth["warnings"]  # seen 16 times
     assert card(data, "Burial Chambers", "Her Mask")["status"] == "disabled"
@@ -162,6 +165,53 @@ def test_measured_weight_beats_the_assumed_one(client, session):
     sync_drops(session, seen)
     damnation = card(client.get("/api/tools/scry").json(), "Necropolis", "Damnation")
     assert not damnation["assumed"] and damnation["weight"] > 5
+
+
+def price_row(name, chaos, volume=1e6):
+    return ItemPrice(name=name, chaos_value=chaos, volume_chaos=volume)
+
+
+CURRENCY = {p.name: p for p in [price_row("Divine Orb", 150), price_row("Vaal Orb", 14), price_row("Mirror of Kalandra", 90000),
+                                price_row("Mirror Shard", 4500), price_row("Tainted Orb", 60, volume=20)]}
+
+
+def rate(stack, reward, market=None, volume=1e6):
+    info = DivCard(name="Card", stack_size=stack, reward=reward, disabled=False)
+    price = price_row("Card", market, volume) if market is not None else None
+    return rate_card("Card", info, price, Weight(100, 1000), 4.5, True, CURRENCY)
+
+
+def test_currency_cards_are_worth_what_they_give():
+    gift = rate(1, "5x Divine Orb", market=300, volume=2)
+    assert (gift.price, gift.market_price, gift.status, gift.warnings) == (750, 300, "counted", [])
+    assert gift.derived == "5x Divine Orb for 1 card"
+    assert rate(7, "3x Vaal Orb").price == pytest.approx(6)  # also without a price of its own
+    assert rate(3, "Divine Orb").price == 50
+    assert "Tainted Orb traded" in rate(1, "Tainted Orb").warnings[0]
+
+
+@pytest.mark.parametrize("reward", ["Mirror of Kalandra", "3x Mirror Shard", "5x Currency", "Divine Orb\nCorrupted", ""])
+def test_other_cards_keep_their_market_price(reward):
+    row = rate(9, reward, market=8000)
+    assert row.price == 8000 and row.derived is None
+
+
+def test_currency_card_on_the_page(client, session):
+    sync_poedb(session, fx.MAPS | {"Beach": ["Brother's Gift"]})
+    counts = fx.LEAGUES[1]["counts"] | {"Brother's Gift": 200}
+    sync_drops(session, [fx.LEAGUES[0], fx.LEAGUES[1] | {"counts": counts, "generated_at": "2026-12-31"}])
+    gift = card(client.get("/api/tools/scry").json(), "Beach", "Brother's Gift")
+    assert gift["price"] == pytest.approx(5 * 151.5) and gift["status"] == "counted" and gift["market_price"] is None
+
+
+def test_card_pictures(monkeypatch):
+    base = "https://web.poecdn.com/image/divination-card/"
+    assert card_art("Brush, Paint and Palette") == base + "BrushPaintAndPalette.png"
+    assert card_art("Jack in the Box") == base + "JackInTheBox.png"
+    assert card_art("Brother's Gift") == base + "BrotherGift.png"
+    assert card_art("Mawr Blaidd") is None
+    monkeypatch.undo()
+    assert set(EXCEPTIONS) <= set(src.load_snapshot()["cards"])
 
 
 def test_cutoff_and_weak_prices(client):

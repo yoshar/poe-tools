@@ -8,18 +8,23 @@ Cards that can drop in every map are left out, because they add the same to each
 listed for a map drops anywhere in it, but cards with the game's boss tag never come out of stacked decks, so there is
 no weight data for them. They aren't counted, except the ones in ASSUMED_WEIGHTS.
 
+A card that gives a fixed amount of a currency is worth that currency's price times the amount, divided by the stack
+size. Its own market price is ignored: hardly anyone trades these cards, they just turn them in.
+
 Drop weights come from wraeclast.cards' stacked deck counts, all leagues added together. Stacked decks flatten the
 odds: a card comes out of them in proportion to its drop weight to the power 2/3, so weight = share ^ 1.5. That is
 the conversion behind both wraeclast.cards' own weight estimates and the community's older weight sheets. A card whose weight was
 changed this league would be badly off that way (Rebirth and Renewal went from common to about the rarity of House of
 Mirrors in 3.30), so when the running league clearly disagrees with the older ones, only the running league counts.
 """
+import re
 from dataclasses import asdict, dataclass, field
 from math import sqrt
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..card_art import card_art
 from ..config import settings
 from ..items import item_view
 from ..models import DivCard, DropLeague, ItemPrice, League, SourceSync
@@ -36,6 +41,8 @@ CHANGED_SIGMA = 4
 # Weights for cards stacked decks can't show, used only while there is no data. Damnation: Yosha, 2026-12-25, from
 # community consensus.
 ASSUMED_WEIGHTS = {"Damnation": 1.0}
+# People gamble on cards for these, so the cards sell for more than the reward is worth. They keep their market price.
+GAMBLED_REWARDS = {"Mirror of Kalandra", "Mirror Shard"}
 FEW_SEEN = 30  # fewer sightings than this leaves the weight off by 25% or more either way
 
 
@@ -58,6 +65,8 @@ class CardRow:
     warnings: list[str] = field(default_factory=list)
     changed: bool = False
     assumed: bool = False
+    derived: str | None = None  # how the price follows from the reward, e.g. "5x Divine Orb for 1 card"
+    market_price: float | None = None  # what the card itself trades for, when the price is derived
     item: dict = field(default_factory=dict)
 
 
@@ -109,15 +118,34 @@ def combine_weights(leagues: list[DropLeague]) -> dict[str, Weight]:
 def card_item(name: str, info: DivCard | None, price: ItemPrice | None) -> dict:
     item = item_view(name, "Divination Card", price)
     if info is not None:
-        item["details"] = {"stack_size": info.stack_size, "explicit": info.reward.split("\n") if info.reward else []}
+        reward = info.reward.split("\n") if info.reward else []
+        item["details"] = {"card": {"art": card_art(name), "stack_size": info.stack_size, "reward": reward}}
     return item
 
 
+def currency_reward(info: DivCard | None, currency: dict[str, ItemPrice]) -> tuple[int, ItemPrice] | None:
+    """(amount, currency) when a full stack gives a fixed amount of one priced currency, and nothing else."""
+    m = re.fullmatch(r"(?:([\d,]+)x )?([^\n]+)", info.reward) if info is not None else None
+    if m is None or not info.stack_size or m[2] in GAMBLED_REWARDS:
+        return None
+    price = currency.get(m[2])  # random rewards ("5x Currency") aren't the name of any currency
+    if price is None or price.chaos_value is None:
+        return None
+    return int((m[1] or "1").replace(",", "")), price
+
+
 def rate_card(
-    name: str, info: DivCard | None, price: ItemPrice | None, weight: Weight | None, min_price: float, skip_weak: bool
+    name: str, info: DivCard | None, price: ItemPrice | None, weight: Weight | None, min_price: float, skip_weak: bool,
+    currency: dict[str, ItemPrice],
 ) -> CardRow:
     chaos = price.chaos_value if price else None
     row = CardRow(name, "counted", chaos, weight.weight if weight else None, item=card_item(name, info, price))
+    reward = currency_reward(info, currency)
+    if reward is not None:
+        amount, orb = reward
+        row.market_price = chaos
+        row.price = chaos = amount * orb.chaos_value / info.stack_size
+        row.derived = f"{amount}x {orb.name} for {info.stack_size} card{'s' if info.stack_size > 1 else ''}"
     if (info is not None and info.disabled) or (weight is not None and not weight.weight):
         row.status = "disabled"
         return row
@@ -131,7 +159,12 @@ def rate_card(
     if chaos < min_price:
         row.status = "cheap"
         return row
-    thin = price.volume_chaos is not None and price.volume_chaos < settings.low_card_volume_chaos
+    if reward is not None:
+        thin = False
+        if orb.volume_chaos is not None and orb.volume_chaos < settings.low_exchange_volume_chaos:
+            row.warnings.append(f"Only {orb.volume_chaos:,.0f}c of {orb.name} traded, so its price is unreliable")
+    else:
+        thin = price.volume_chaos is not None and price.volume_chaos < settings.low_card_volume_chaos
     if thin:
         row.warnings.append(f"Only {price.volume_chaos:,.0f}c traded, so this price is unreliable")
     if weight.seen < FEW_SEEN and not weight.assumed:
@@ -165,12 +198,12 @@ def evaluate_for_league(
     session: Session, league: League, min_price: float = DEFAULT_MIN_PRICE, skip_weak: bool = True
 ) -> dict:
     patch = current_patch(session)
-    prices = {
-        p.name: p
-        for p in session.scalars(
-            select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == "DivinationCard")
-        )
-    }
+
+    def by_name(category: str) -> dict[str, ItemPrice]:
+        rows = session.scalars(select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == category))
+        return {p.name: p for p in rows}
+
+    prices, currency = by_name("DivinationCard"), by_name("Currency")
     leagues = list(session.scalars(select(DropLeague).order_by(DropLeague.generated_at)))
     weights = combine_weights(leagues)
     if weights:
@@ -180,9 +213,10 @@ def evaluate_for_league(
     maps = []
     for m in patch.scry_maps if patch else []:
         if m.scryable and not m.removed:
-            maps.append(
-                (m.name, [rate_card(c, infos.get(c), prices.get(c), weights.get(c), min_price, skip_weak) for c in m.cards])
-            )
+            cards = [
+                rate_card(c, infos.get(c), prices.get(c), weights.get(c), min_price, skip_weak, currency) for c in m.cards
+            ]
+            maps.append((m.name, cards))
     synced = session.get(SourceSync, "wraeclast.cards")
     now = running_league(leagues)
     return {

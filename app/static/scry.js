@@ -10,7 +10,7 @@
   const score = (s) => (s > 0 && s < 1 ? "<1" : s.toFixed(0));
 
   const counted = (c) => `<div class="scry-card">
-      <span>${Items.link(c.item, { warnings: c.warnings })}${c.changed ? ' <span class="tag" title="Its drop weight changed this league">New weight</span>' : ""}${c.assumed ? ' <span class="tag" title="There is no drop data for this card. The weight is the community consensus.">Assumed weight</span>' : ""}</span>
+      <span>${Items.link(c.item, { warnings: c.warnings })}${c.changed ? ' <span class="tag" title="Its drop weight changed this league">New weight</span>' : ""}${c.derived ? ` <span class="tag" title="${esc(c.derived)}${c.market_price == null ? "" : `. The card itself trades at ${price(c.market_price)}c`}">From reward</span>` : ""}${c.assumed ? ' <span class="tag" title="There is no drop data for this card. The weight is the community consensus.">Assumed weight</span>' : ""}</span>
       <span class="num">${price(c.price)}</span><span class="num">${weight(c.weight)}</span><span class="num">${pct(c.share)}</span></div>`;
   function others(cards) {
     if (!cards.length) return "";
