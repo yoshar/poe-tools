@@ -18,7 +18,7 @@ from functools import cache, cached_property
 from pathlib import Path
 from typing import NamedTuple
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -277,6 +277,14 @@ def vaal_name(name: str, known: set[str]) -> str | None:
     return None
 
 
+def possible_vaal_names(name: str) -> list[str]:
+    """Every name `vaal_name` could look for or return."""
+    bases = [name]
+    while " of " in bases[-1]:
+        bases.append(bases[-1].rsplit(" of ", 1)[0])
+    return [VAAL_NAMES.get(name, "Vaal " + name)] + [f"Vaal {b}" for b in bases] + [f"Vaal {b} ({name})" for b in bases[1:]]
+
+
 def group_gems(rows: list[ItemPrice], rules: dict) -> dict[str, Gem]:
     by_name: dict[str, list[ItemPrice]] = defaultdict(list)
     for r in rows:
@@ -385,6 +393,10 @@ class GemEvaluation:
     targets: list[Outcome] = field(default_factory=list)  # results worth more than they cost, best first
     outcomes: list[Outcome] = field(default_factory=list)
     double_outcomes: list[Outcome] = field(default_factory=list)
+    # What static/gem_costs.js needs to redo the sums for a visitor's own costs. Results that work out the same are merged:
+    # [chance, sells for, average value after the lens, unreliable part of each of those two]
+    paths: list[list[float]] = field(default_factory=list)
+    results: list[dict] = field(default_factory=list)  # those that sell for more than the gem costs
 
 
 def _strategy(paths: list[tuple[float, float, float]]) -> Strategy:
@@ -497,7 +509,8 @@ def evaluate(
     first = roll(State(start, quality))
     second = {s: roll(s, lens=True) for s in first}
 
-    lens_gains = {s: sum(p * value(t) for t, p in second[s].items()) - costs.lens - value(s) for s in first}
+    after_lens = {s: sum(p * value(t) for t, p in second[s].items()) for s in first}
+    lens_gains = {s: after_lens[s] - costs.lens - value(s) for s in first}
 
     def lens_paths(s: State, chance: float) -> list[tuple[float, float, float]]:
         return [(chance * p, base + costs.lens, value(t)) for t, p in second[s].items()]
@@ -509,10 +522,8 @@ def evaluate(
     revenue = sum(r * p for p, _, r in single)
     weak = {s: value(s) if price(s).warnings else 0.0 for s in first}
     weak_share = sum(p * weak[s] for s, p in first.items()) / revenue if revenue else 1.0
-    lens_weak = sum(
-        p * (sum(q * value(t) for t, q in second[s].items() if t and price(t).warnings) if lens_gains[s] > 0 else weak[s])
-        for s, p in first.items()
-    )
+    weak_after = {s: sum(q * value(t) for t, q in second[s].items() if t and price(t).warnings) for s in first}
+    lens_weak = sum(p * (weak_after[s] if lens_gains[s] > 0 else weak[s]) for s, p in first.items())
     smart_revenue = sum(p * r for p, _, r in smart)
     lens_weak_share = lens_weak / smart_revenue if smart_revenue else 1.0
     row = next((r for r in gem.rows if r.icon), gem.rows[0])
@@ -539,7 +550,16 @@ def evaluate(
     wins = sorted((o for o in outcomes if o.profit > 0), key=lambda o: -o.chance * o.profit)
     total = sum(o.chance * o.profit for o in wins)
     ev.targets = [o for o in wins if o.chance * o.profit >= MIN_TARGET_SHARE * total]
-    if detail:
+    if not detail:
+        paths: dict[tuple[float, ...], float] = defaultdict(float)
+        for s, p in first.items():
+            paths[tuple(round(v, 5) for v in (value(s), after_lens[s], weak[s], weak_after[s]))] += p
+        ev.paths = [[round(p, 9), *k] for k, p in paths.items()]
+        ev.results = [
+            {"name": o.name, "level": o.level, "quality": o.quality, "chance": o.chance, "chaos": o.chaos}
+            for o in outcomes if (o.chaos or 0) > start_price.chaos
+        ]
+    else:
         ev.outcomes = outcomes
         after: dict[State | None, float] = defaultdict(float)
         for s, p in first.items():
@@ -651,11 +671,13 @@ def leveling(gems: dict[str, Gem], gcp: float | None, chaos_per_divine: float | 
 # -------------------------------------------------------------------- database
 
 
-def _load(session: Session, league: League):
+def _load(session: Session, league: League, only: str | None = None):
+    """`only`: one gem's name, to read just its rows and those of the Vaal gems it could turn into."""
     rules = rules_for(session.scalar(select(Patch).where(Patch.is_current)))
-    rows = session.scalars(
-        select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == "SkillGem")
-    )
+    query = select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == "SkillGem")
+    if only is not None:
+        query = query.where(or_(ItemPrice.name == only, ItemPrice.name.in_(possible_vaal_names(only))))
+    rows = session.scalars(query)
     currency = dict(
         session.execute(
             select(ItemPrice.name, ItemPrice.chaos_value).where(
@@ -686,10 +708,10 @@ def _context(league: League, costs: Costs, currency: dict) -> dict:
     }
 
 
-def market_for_league(session: Session, league: League, vaal_cost=None, lens_cost=None) -> dict:
-    """Every gem ranked by average corruption profit."""
+def market_for_league(session: Session, league: League) -> dict:
+    """Every gem ranked by average corruption profit. Own costs are applied in the browser (static/gem_costs.js)."""
     rules, gems, currency = _load(session, league)
-    costs = _costs(currency, vaal_cost, lens_cost)
+    costs = _costs(currency, None, None)
     evs = [ev for g in gems.values() if (ev := evaluate(g, costs, rules)) is not None]
     evs.sort(key=lambda e: -e.single.profit)
     return {**_context(league, costs, currency), "gems": evs}
@@ -708,7 +730,7 @@ def leveling_for_league(session: Session, league: League) -> dict:
 def gem_for_league(
     session: Session, league: League, name: str, gem_cost=None, vaal_cost=None, lens_cost=None, start=None
 ) -> dict | None:
-    rules, gems, currency = _load(session, league)
+    rules, gems, currency = _load(session, league, only=name)
     gem = gems.get(name)
     if gem is None:
         return None

@@ -1,26 +1,35 @@
 import os
+import tempfile
 
-# Tests always use a separate database so they never wipe the app's data.
-os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL",
-    os.environ.get("DATABASE_URL", "postgresql+psycopg://postgres:postgres@localhost:5432/poetools").rsplit("/", 1)[0]
-    + "/poetools_test",
-)
+# Tests always use a database of their own so they never touch the app's data.
+ON_D1 = os.environ.get("TEST_D1") == "1"
+_folder = tempfile.TemporaryDirectory()
+os.environ["DATABASE_URL"] = "sqlite+d1://d1.internal" if ON_D1 else f"sqlite:///{_folder.name}/test.db"
 os.environ["RUN_SCHEDULER"] = "false"
+os.environ["LOCAL_DEV"] = "1"
+os.environ["REFRESH_TOKEN"] = "test-refresh-token"
 os.environ["ADMIN_PASSWORD"] = "test-pass"
 
 import httpx
 import pytest
 
-from app.db import Base, SessionLocal, engine
+from app import d1
+from app.db import Base, SessionLocal, engine, forget_ids
 from app.ninja import NinjaClient
+from app.saved import forget
+from tests.fake_d1 import FakeD1
 from tests.fixtures import ninja as fx
+
+if ON_D1:
+    d1.transport = httpx.MockTransport(FakeD1().handle)
 
 
 @pytest.fixture(autouse=True)
 def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    forget()
+    forget_ids()
     yield
 
 

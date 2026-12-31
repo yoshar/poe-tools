@@ -90,7 +90,7 @@ def test_refresh_currency_is_throttled(session):
     n = len(calls)
     league = refresh_currency(session, client)  # just fetched, so no new request
     assert len(calls) == n and league.id == "Covens"
-    session.execute(update(ItemPrice).where(ItemPrice.category == "Currency").values(updated_at=utcnow() - timedelta(minutes=10)))
+    session.execute(update(League).values(rate_updated_at=utcnow() - timedelta(minutes=10)))
     session.commit()
     league = refresh_currency(session, client)
     assert len(calls) == n + 1 and "type=Currency" in calls[-1]

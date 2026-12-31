@@ -121,5 +121,18 @@ window.Items = (function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 
-  return { link, warnBadge, tooltipHtml, esc };
+  // Pick up new prices while a page is open. Prices change every 30 minutes. A tab nobody looks at doesn't ask, so that a
+  // forgotten one doesn't keep the hosted app and its database awake; it catches up when it's looked at again.
+  function keepFresh(load, minutes = 15) {
+    let last = Date.now();
+    const check = () => {
+      if (document.hidden || Date.now() - last < minutes * 60 * 1000) return;
+      last = Date.now();
+      load();
+    };
+    setInterval(check, 60 * 1000);
+    document.addEventListener("visibilitychange", check);
+  }
+
+  return { link, warnBadge, tooltipHtml, esc, keepFresh };
 })();

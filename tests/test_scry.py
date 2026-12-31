@@ -11,6 +11,7 @@ from app.ingest import run_fetch
 from app.models import DivCard, DropLeague, FetchLog, ItemPrice, League, Patch, ScryMap
 from app.ninja import NinjaClient
 from app.patches import copy_patch, scry_diff
+from app.saved import forget
 from app.seed import seed_if_empty
 from app.tools.scry import Weight, combine_weights, rate_card
 from tests.conftest import fake_ninja_transport
@@ -334,6 +335,7 @@ def test_reads_show_on_the_refreshes_page(client, session):
     page = client.get("/refreshes").text
     assert "wraeclast.cards" in page and "poedb" in page
     sync_drops(session, [])
+    forget()  # the header is remembered for a minute
     assert "lists no PoE1 leagues" in client.get("/refreshes").text
     assert "Check wraeclast.cards" in client.get("/").text
 

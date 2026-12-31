@@ -9,6 +9,7 @@ from ..models import League
 from ..ninja import NinjaClient
 from ..patches import current_patch
 from ..refreshes import checks_in, statuses
+from ..saved import remember, saved_json
 from ..templating import templates
 from ..tools import garish, gems, kingsmarch, scry, t0
 
@@ -82,7 +83,7 @@ def refreshes_page(request: Request, session: Session = Depends(get_session)):
         request,
         "refreshes.html",
         {"statuses": statuses(session), "checks_in": checks_in, "patch": current_patch(session),
-         "scheduler_on": settings.run_scheduler},
+         "scheduler_on": settings.run_scheduler or settings.refresh_token is not None},
     )
 
 
@@ -168,12 +169,12 @@ def _gem_costs(vaal_cost: str | None = None, lens_cost: str | None = None) -> di
 
 
 @router.get("/api/tools/gem-corruption")
-def api_gems(costs: dict = Depends(_gem_costs), session: Session = Depends(get_session)):
-    """Every gem's corruption profit."""
+def api_gems(request: Request, session: Session = Depends(get_session)):
+    """Every gem's corruption profit at poe.ninja's costs."""
     league = current_league(session)
     if league is None:
         raise HTTPException(503, "No league data yet")
-    return gems.market_for_league(session, league, **costs)
+    return saved_json(request, session, league, "gem-corruption", lambda: gems.market_for_league(session, league))
 
 
 @router.get("/api/tools/gem-corruption/gem")
@@ -208,12 +209,12 @@ def gems_page(request: Request, session: Session = Depends(get_session)):
 
 
 @router.get("/api/tools/gem-leveling")
-def api_gem_leveling(session: Session = Depends(get_session)):
+def api_gem_leveling(request: Request, session: Session = Depends(get_session)):
     """What leveling each gem from 1 to max adds."""
     league = current_league(session)
     if league is None:
         raise HTTPException(503, "No league data yet")
-    return gems.leveling_for_league(session, league)
+    return saved_json(request, session, league, "gem-leveling", lambda: gems.leveling_for_league(session, league))
 
 
 @router.get("/tools/gem-leveling", response_class=HTMLResponse)
@@ -237,7 +238,10 @@ def api_scry(
     if league is None:
         raise HTTPException(503, "No league data yet")
     cutoff = _parse_price(min_price, "min_price")
-    return scry.evaluate_for_league(session, league, scry.DEFAULT_MIN_PRICE if cutoff is None else cutoff, skip_weak)
+    cutoff = scry.DEFAULT_MIN_PRICE if cutoff is None else cutoff
+    return remember(
+        ("scry", league.id, cutoff, skip_weak), lambda: scry.evaluate_for_league(session, league, cutoff, skip_weak)
+    )
 
 
 @router.get("/tools/scry", response_class=HTMLResponse)
@@ -264,6 +268,13 @@ def _parse_value(raw: str | None) -> int:
     return int(v)
 
 
+def _kingsmarch(session: Session, league: League, value: str | None) -> dict:
+    shipment = _parse_value(value)
+    return remember(
+        ("kingsmarch", league.id, shipment), lambda: kingsmarch.evaluate_for_league(session, league.id, shipment).to_dict()
+    )
+
+
 @router.get("/api/tools/kingsmarch")
 def api_kingsmarch(
     value: str | None = Query(None, description="Raw shipment value (not counting dust or quota bonus)"),
@@ -272,19 +283,19 @@ def api_kingsmarch(
     league = current_league(session)
     if league is None:
         raise HTTPException(503, "No league data yet")
-    return kingsmarch.evaluate_for_league(session, league.id, _parse_value(value)).to_dict()
+    return _kingsmarch(session, league, value)
 
 
 @router.get("/tools/kingsmarch", response_class=HTMLResponse)
 def kingsmarch_page(request: Request, value: str | None = None, session: Session = Depends(get_session)):
     league = current_league(session)
-    data = kingsmarch.evaluate_for_league(session, league.id, _parse_value(value)) if league else None
+    data = _kingsmarch(session, league, value) if league else None
     return templates.TemplateResponse(
         request,
         "kingsmarch.html",
         {
             "league": league,
-            "data": data.to_dict() if data else None,
+            "data": data,
             "ports": kingsmarch.PORT_NAMES,
             "low_volume": settings.low_exchange_volume_chaos,
             "simulations": kingsmarch.SIMULATIONS,

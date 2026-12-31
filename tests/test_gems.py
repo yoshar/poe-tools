@@ -175,7 +175,7 @@ def test_your_own_costs(client):
     g = gem(client, "Grace", gem_cost=5, vaal_cost=3)
     assert g["single"]["cost"] == 8 and g["input_label"].endswith("(your price)")
     for bad in ({"vaal_cost": "abc"}, {"lens_cost": "-1"}):
-        assert client.get("/api/tools/gem-corruption", params=bad).status_code == 400
+        assert client.get("/api/tools/gem-corruption/gem", params={"name": "Grace", **bad}).status_code == 400
     assert client.get("/api/tools/gem-corruption/gem", params={"name": "Nope"}).status_code == 404
 
 

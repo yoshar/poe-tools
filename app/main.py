@@ -11,12 +11,14 @@ from starlette.middleware.sessions import SessionMiddleware
 from .auth import NeedsLogin
 from .config import settings
 from .db import SessionLocal
-from .routers import admin, admin_scry, public
+from .routers import admin, admin_scry, internal, public
+from .saved import forget, remember
 from .scry_sources import seed_scry
 from .seed import seed_if_empty
 from .templating import templates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # on Cloudflare every query is a request
 
 
 @asynccontextmanager
@@ -36,19 +38,31 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PoE Tools", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)  # the gem list is large
-app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=False)
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=not settings.local_dev)
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.include_router(public.router)
 app.include_router(admin.router)
 app.include_router(admin_scry.router)
+app.include_router(internal.router)
+
+
+@app.middleware("http")
+async def forget_after_changes(request: Request, call_next):
+    response = await call_next(request)
+    if request.method == "POST":
+        forget()
+    return response
 
 
 def nav_league():
     """Current league and divine rate for the nav bar on every page."""
     from .ingest import current_league
 
-    with SessionLocal() as session:
-        return current_league(session)
+    def read():
+        with SessionLocal() as session:
+            return current_league(session)
+
+    return remember(("nav_league",), read)
 
 
 templates.env.globals["nav_league"] = nav_league
@@ -58,8 +72,11 @@ def nav_warning() -> str | None:
     """Shown in the header of every page when a refresh failed, is late or found something to check."""
     from .refreshes import header_warning
 
-    with SessionLocal() as session:
-        return header_warning(session)
+    def read():
+        with SessionLocal() as session:
+            return header_warning(session)
+
+    return remember(("nav_warning",), read)
 
 
 templates.env.globals["nav_warning"] = nav_warning

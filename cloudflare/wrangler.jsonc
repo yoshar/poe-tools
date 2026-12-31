@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "poe-tools",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-30",
+  "observability": { "enabled": true },
+  // The app itself: the repository's Dockerfile. Its size is set in worker.ts.
+  "containers": [
+    {
+      "class_name": "App",
+      "scheduling_policy": "durable_object",
+      "images": { "app": { "dockerfile": "../Dockerfile", "build_context": ".." } },
+      "observability": { "enabled": true }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },
+  "exports": { "App": { "type": "durable-object", "storage": "sqlite" } },
+  // Found by its name, so no id is needed here.
+  "d1_databases": [{ "binding": "DB", "database_name": "poe-tools" }],
+  "triggers": { "crons": ["*/30 * * * *"] }, // the refresh
+  "vars": {
+    // Where the app first starts; keep it where the database is. https://developers.cloudflare.com/durable-objects/reference/data-location/
+    "LOCATION": "enam"
+  }
+  // Secrets, set with `npx wrangler secret put NAME`: SECRET_KEY, ADMIN_PASSWORD, REFRESH_TOKEN
+}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..auth import check_password, require_admin
+from ..auth import check_password, client_address, record_failure, require_admin, too_many_failures
 from ..db import get_session
 from ..ingest import run_fetch
 from ..models import FetchLog, GarishOutcome, KingsmarchReward, League, Patch, T0Unique
@@ -33,8 +33,12 @@ def login_form(request: Request, error: str | None = None):
 
 
 @router.post("/login")
-def login(request: Request, password: str = Form(...)):
+async def login(request: Request, password: str = Form(...)):  # async, so guesses are counted one at a time
+    address = client_address(request)
+    if too_many_failures(address):
+        return templates.TemplateResponse(request, "admin/login.html", {"locked": True}, status_code=429)
     if not check_password(password):
+        record_failure(address)
         return _back("/admin/login?error=1")
     request.session["admin"] = True
     return _back("/admin")

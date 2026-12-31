@@ -4,3 +4,8 @@ __pycache__/
 .env
 *.db
 .pytest_cache/
+node_modules/
+.wrangler/
+cloudflare/.dev.vars
+*.db-*
+/cloudflare/*.sql

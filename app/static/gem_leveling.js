@@ -35,5 +35,5 @@
 
   for (const id of ["hide-weak", "vendor"]) $(id).addEventListener("change", table.render);
   load();
-  setInterval(load, 5 * 60 * 1000); // pick up new prices while the page is open
+  Items.keepFresh(load);
 })();
