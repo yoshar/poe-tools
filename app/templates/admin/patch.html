@@ -89,7 +89,7 @@
 </form>
 
 <h2 id="scry">Scry maps ({{ patch.scry_maps | rejectattr("removed") | list | length }})</h2>
-<p><a href="/admin/patches/{{ patch.id }}/scry">Edit the maps and the cards that drop in them</a></p>
+<p><a href="/admin/patches/{{ patch.id }}/scry">Edit the maps and the cards that drop in them</a>, or the <a href="/admin/patches/{{ patch.id }}/scry#weights">assumed weights of cards nobody has data for</a></p>
 
 <h2 id="kingsmarch">Kingsmarch port pools ({{ patch.kingsmarch_rewards|length }})</h2>
 <p class="muted small">The runegrafts and tattoos each port can give, with relative drop weights (only the ratio

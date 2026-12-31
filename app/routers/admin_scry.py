@@ -1,6 +1,7 @@
 """Admin page for the scry tool's maps and cards. poedb fills them in weekly; anything can be changed here."""
 import csv
 import io
+import math
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
@@ -9,10 +10,12 @@ from sqlalchemy.orm import Session
 
 from ..auth import require_admin
 from ..db import get_session
+from ..ingest import current_league
 from ..models import DivCard, Patch, ScryMap
 from ..patches import scry_diff
 from ..scry_sources import SOURCES, last_run, sync_sources
 from ..templating import templates
+from ..tools.scry import cards_without_data
 from .admin import _back, _get_patch
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
@@ -55,6 +58,7 @@ def scry_page(request: Request, patch_id: int, session: Session = Depends(get_se
                 for m in patch.scry_maps
             ],
             "known": sorted(known),
+            "weights": cards_without_data(session, patch, current_league(session)),
             "syncs": [run for name, _, _ in SOURCES if (run := last_run(session, name))],
         },
     )
@@ -64,6 +68,31 @@ def scry_page(request: Request, patch_id: int, session: Session = Depends(get_se
 def sync_now(patch_id: int, session: Session = Depends(get_session)):
     sync_sources(session, force=True)
     return _back(_url(patch_id))
+
+
+@router.post("/patches/{patch_id}/scry/weights")
+def save_weights(
+    patch_id: int,
+    card: list[str] = Form([]),
+    weight: list[str] = Form([]),
+    session: Session = Depends(get_session),
+):
+    """Replace the assumed weights. A card left empty (or at 0) has none and isn't counted."""
+    if len(card) != len(weight):
+        raise HTTPException(400, "Every card needs its weight field")
+    wanted = {}
+    for name, raw in zip(card, weight):
+        try:
+            value = float(raw.strip() or 0)
+        except ValueError:
+            value = -1
+        if not math.isfinite(value) or value < 0:
+            raise HTTPException(400, f"The weight of {name} must be a number above 0, or empty")
+        if value:
+            wanted[name] = value
+    _get_patch(session, patch_id).assumed_weights = wanted
+    session.commit()
+    return _back(_url(patch_id, "#weights"))
 
 
 @router.post("/patches/{patch_id}/scry")

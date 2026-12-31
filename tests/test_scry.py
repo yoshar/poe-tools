@@ -17,7 +17,8 @@ from tests.conftest import fake_ninja_transport
 from tests.fixtures import scry as fx
 
 PRICES = {"The Doctor": (5700, 120000), "Rebirth and Renewal": (230, 5000), "Brush, Paint and Palette": (5, 100),
-          "Rain of Chaos": (0.3, 9000), "Her Mask": (300, 5000), "The Mayor": (900, 5000), "Damnation": (20000, 40000)}
+          "Rain of Chaos": (0.3, 9000), "Her Mask": (300, 5000), "The Mayor": (900, 5000), "Damnation": (20000, 40000),
+          "Fire Of Unknown Origin": (9000, 40000)}
 
 
 @pytest.fixture(autouse=True)
@@ -150,13 +151,40 @@ def test_ranks_scryable_maps(client):
     assert data["weights"]["leagues"] == ["Allflame", "Covens"] and data["weights"]["cards_seen"] == 2_000_000
 
 
-def test_damnation_counts_at_an_assumed_weight(client, session):
-    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"]})
+def test_cards_without_data_count_at_an_assumed_weight(client, session):
+    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"], "Villa": ["Fire Of Unknown Origin"]})
     data = client.get("/api/tools/scry").json()
     damnation = card(data, "Necropolis", "Damnation")
     assert damnation["assumed"] and damnation["weight"] == 1 and damnation["status"] == "counted"
     assert damnation["value"] == 20000 and not damnation["warnings"]
-    assert "Damnation is counted at a weight of 1" in client.get("/tools/scry").text
+    fire = card(data, "Villa", "Fire Of Unknown Origin")
+    assert fire["assumed"] and fire["weight"] == 10 and fire["value"] == 90000
+    assert "Damnation is counted at a weight of 1, Fire Of Unknown Origin is counted at a weight of 10" in client.get("/tools/scry").text
+
+
+def test_assumed_weights_are_edited_in_admin(client, session):
+    client.post("/admin/login", data={"password": "test-pass"})
+    sync_poedb(session, fx.MAPS | {"Necropolis": ["Damnation"], "Villa": ["Fire Of Unknown Origin"]})
+    patch = session.scalar(select(Patch).where(Patch.is_current))
+    url = f"/admin/patches/{patch.id}/scry"
+    page = client.get(url).text
+    assert all(f'aria-label="Weight of {c}"' in page for c in ("Damnation", "Fire Of Unknown Origin", "The Mayor"))
+    assert 'aria-label="Weight of The Doctor"' not in page and 'value="10"' in page
+
+    form = {"card": ["Damnation", "Fire Of Unknown Origin", "The Mayor"], "weight": ["2.5", "", "4"]}
+    assert client.post(f"{url}/weights", data=form, follow_redirects=False).status_code == 303
+    data = client.get("/api/tools/scry").json()
+    assert card(data, "Necropolis", "Damnation")["weight"] == 2.5
+    assert card(data, "Phantasmagoria", "The Mayor")["weight"] == 4
+    assert card(data, "Villa", "Fire Of Unknown Origin")["status"] == "no_data"
+    for bad in ("x", "-1", "nan"):
+        assert client.post(f"{url}/weights", data={"card": ["Damnation"], "weight": [bad]}).status_code == 400
+    session.expire_all()
+    assert copy_patch(session, patch, "Next").assumed_weights == {"Damnation": 2.5, "The Mayor": 4}
+    session.rollback()
+    client.post(f"{url}/weights", data={"card": ["Damnation"], "weight": [""]})  # none at all doesn't bring back the defaults
+    assert card(client.get("/api/tools/scry").json(), "Necropolis", "Damnation")["status"] == "no_data"
+    assert "is counted at a weight" not in client.get("/tools/scry").text
 
 
 def test_measured_weight_beats_the_assumed_one(client, session):

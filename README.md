@@ -30,7 +30,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
   stacked deck data of [wraeclast.cards](https://wraeclast.cards)
   ([Navali Creations](https://github.com/navali-creations/wraeclast-cards)), all leagues added together; a card that was
   clearly reweighted or disabled in the running league uses only that league. Boss-tagged cards have no stacked
-  deck data and are left out, except Damnation at an assumed weight of 1 (`ASSUMED_WEIGHTS`). Cards that give a
+  deck data and are left out, except those given an assumed weight in `/admin`. Cards that give a
   fixed amount of a currency are priced from that currency, except mirrors and mirror shards. Card pictures come
   from the game's image server (`app/card_art.py`). Maps and their cards come from
   [poedb](https://poedb.tw/us/Divination_Cards#Areas) and can be edited in `/admin`.
