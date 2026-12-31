@@ -33,6 +33,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/poetools
+      LOCAL_DEV: "1"   # allows the weak secrets below; never set this on a host
       SECRET_KEY: local-dev-only
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
     # --reload picks up edits to app/ without a rebuild.

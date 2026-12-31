@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Admin login</h1>
+{% if locked %}<p class="warn">Too many wrong passwords. Try again in 15 minutes.</p>{% endif %}
 {% if error %}<p class="warn">Wrong password.</p>{% endif %}
 <form method="post" action="/admin/login" class="stack">
   <label>Password <input type="password" name="password" autofocus required></label>

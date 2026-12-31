@@ -109,5 +109,5 @@
   document.addEventListener("divine-rate", () => last && render(last));
   searchEl.addEventListener("input", () => render(last));
   render(JSON.parse(initialEl.textContent));
-  setInterval(refresh, 5 * 60 * 1000); // pick up new prices while the page is open
+  Items.keepFresh(refresh);
 })();

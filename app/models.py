@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -100,6 +101,16 @@ class FetchLog(Base):
     source: Mapped[str] = mapped_column(String(20), default="poe.ninja", server_default="poe.ninja")  # or "wiki", "poedb", "wraeclast.cards"
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     message: Mapped[str] = mapped_column(Text, default="")
+
+
+class SavedResult(Base):
+    """A tool's answer that is slow to work out, kept until what it was worked out from changes (app/saved.py)."""
+
+    __tablename__ = "saved_results"
+
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)
+    stamp: Mapped[str] = mapped_column(String(64))  # hash of everything the answer depends on
+    body: Mapped[bytes] = mapped_column(LargeBinary)  # gzipped JSON
 
 
 # ------------------------------------------------------------------ game data

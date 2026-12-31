@@ -42,6 +42,15 @@ def sources_job() -> None:
         sync_sources(session)
 
 
+def run_due() -> None:
+    """Everything the timers below would do, one after the other, for a host that brings its own scheduler."""
+    for job in (fetch_job, wiki_job, sources_job):
+        try:
+            job()
+        except Exception:  # one broken job shouldn't stop the others
+            log.exception("%s failed", job.__name__)
+
+
 def start_scheduler() -> BackgroundScheduler:
     sched = BackgroundScheduler(timezone="UTC")
     sched.add_job(

@@ -5,3 +5,6 @@
 .pytest_cache
 *.pyc
 .env
+node_modules
+cloudflare
+tests

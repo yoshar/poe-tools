@@ -7,6 +7,8 @@ os.environ["DATABASE_URL"] = os.environ.get(
     + "/poetools_test",
 )
 os.environ["RUN_SCHEDULER"] = "false"
+os.environ["LOCAL_DEV"] = "1"
+os.environ["REFRESH_TOKEN"] = "test-refresh-token"
 os.environ["ADMIN_PASSWORD"] = "test-pass"
 
 import httpx
@@ -14,6 +16,7 @@ import pytest
 
 from app.db import Base, SessionLocal, engine
 from app.ninja import NinjaClient
+from app.saved import forget
 from tests.fixtures import ninja as fx
 
 
@@ -21,6 +24,7 @@ from tests.fixtures import ninja as fx
 def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    forget()
     yield
 
 

@@ -28,3 +28,17 @@ jobs:
       - run: python -m pytest -q
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/poetools_test
+  cloudflare:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run check
+      - name: The configuration is valid and the image builds
+        run: npx wrangler deploy --dry-run

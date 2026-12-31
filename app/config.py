@@ -23,8 +23,11 @@ def _bool(name: str, default: bool) -> bool:
 @dataclass(frozen=True)
 class Settings:
     database_url: str
+    local_dev: bool  # a copy on your own computer: weak secrets and plain HTTP are fine
     secret_key: str
     admin_password: str | None
+    refresh_token: str | None  # lets the host's scheduler call /internal/*; those URLs are off when unset
+    client_ip_header: str | None  # header the proxy in front puts the visitor's address in
     ninja_base_url: str
     ninja_user_agent: str
     source_user_agent: str  # poedb and wraeclast.cards
@@ -41,11 +44,34 @@ class Settings:
     history_full_days: int
 
 
+DEV_SECRET_KEY = "dev-only-change-me"
+MIN_SECRET = 32
+MIN_PASSWORD = 12
+
+
+def check_secrets(s: Settings) -> None:
+    """Refuse to start with secrets anyone could guess. The code is public, so its default key signs nobody in."""
+    if s.local_dev:
+        return
+    problems = []
+    if s.admin_password and (s.secret_key == DEV_SECRET_KEY or len(s.secret_key) < MIN_SECRET):
+        problems.append(f"SECRET_KEY must be a random string of at least {MIN_SECRET} characters")
+    if s.admin_password and len(s.admin_password) < MIN_PASSWORD:
+        problems.append(f"ADMIN_PASSWORD must have at least {MIN_PASSWORD} characters")
+    if s.refresh_token and len(s.refresh_token) < MIN_SECRET:
+        problems.append(f"REFRESH_TOKEN must be a random string of at least {MIN_SECRET} characters")
+    if problems:
+        raise SystemExit("; ".join(problems) + ". On your own computer, set LOCAL_DEV=1 instead.")
+
+
 def load_settings() -> Settings:
     return Settings(
         database_url=_db_url(),
-        secret_key=os.environ.get("SECRET_KEY", "dev-only-change-me"),
+        local_dev=_bool("LOCAL_DEV", False),
+        secret_key=os.environ.get("SECRET_KEY") or DEV_SECRET_KEY,
         admin_password=os.environ.get("ADMIN_PASSWORD") or None,
+        refresh_token=os.environ.get("REFRESH_TOKEN") or None,
+        client_ip_header=os.environ.get("CLIENT_IP_HEADER") or None,
         ninja_base_url=os.environ.get("NINJA_BASE_URL", "https://poe.ninja"),
         ninja_user_agent=os.environ.get(
             "NINJA_USER_AGENT", "poe-tools/0.1 (personal Path of Exile analysis site)"
@@ -66,3 +92,4 @@ def load_settings() -> Settings:
 
 
 settings = load_settings()
+check_secrets(settings)

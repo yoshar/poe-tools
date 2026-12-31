@@ -1,4 +1,6 @@
 import hmac
+import time
+from collections import defaultdict, deque
 
 from fastapi import HTTPException, Request
 
@@ -13,6 +15,30 @@ def check_password(password: str) -> bool:
     if not settings.admin_password:
         return False
     return hmac.compare_digest(password.encode(), settings.admin_password.encode())
+
+
+MAX_FAILURES = 5
+FAILURE_WINDOW = 15 * 60  # seconds
+_failures: dict[str, deque[float]] = defaultdict(deque)  # wrong passwords per address; forgotten on a restart
+
+
+def client_address(request: Request) -> str:
+    forwarded = request.headers.get(settings.client_ip_header) if settings.client_ip_header else None
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
+def too_many_failures(address: str) -> bool:
+    cutoff = time.monotonic() - FAILURE_WINDOW
+    for known in list(_failures):
+        while _failures[known] and _failures[known][0] < cutoff:
+            _failures[known].popleft()
+        if not _failures[known]:
+            del _failures[known]
+    return len(_failures.get(address, ())) >= MAX_FAILURES
+
+
+def record_failure(address: str) -> None:
+    _failures[address].append(time.monotonic())
 
 
 class NeedsLogin(Exception):

@@ -6,6 +6,19 @@ Every source of data the site uses, what it feeds, and how far to trust it. Whet
 All live prices come from poe.ninja. Everything else is game data from the PoE Wiki, the game files or a person. The weakest
 numbers are the Kingsmarch drop weights, which rest on player samples and a few guesses.
 
+## How often
+
+| Source | Refresh |
+| --- | --- |
+| poe.ninja | Every 30 minutes. Its own prices change about every 15 |
+| PoE Wiki | Weekly, and when a league starts |
+| poedb | Weekly, and when a league starts |
+| wraeclast.cards | Weekly, and when a league starts |
+| RePoE and exile-leveling | By hand, each league |
+| Admin and the numbers in the code | By hand, each league |
+
+The [league start checklist](league-start.md) covers the ones done by hand.
+
 ## Every source
 
 | Source | What it feeds | How it gets in | Reliability |

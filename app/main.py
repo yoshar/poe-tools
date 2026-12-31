@@ -11,7 +11,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from .auth import NeedsLogin
 from .config import settings
 from .db import SessionLocal
-from .routers import admin, admin_scry, public
+from .routers import admin, admin_scry, internal, public
+from .saved import forget
 from .scry_sources import seed_scry
 from .seed import seed_if_empty
 from .templating import templates
@@ -36,11 +37,20 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="PoE Tools", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)  # the gem list is large
-app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=False)
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=not settings.local_dev)
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 app.include_router(public.router)
 app.include_router(admin.router)
 app.include_router(admin_scry.router)
+app.include_router(internal.router)
+
+
+@app.middleware("http")
+async def forget_after_changes(request: Request, call_next):
+    response = await call_next(request)
+    if request.method == "POST":
+        forget()
+    return response
 
 
 def nav_league():

@@ -114,7 +114,7 @@ If you created the database volume before `poetools_test` was added, run
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 createdb poetools
-export DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/poetools ADMIN_PASSWORD=dev
+export DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/poetools ADMIN_PASSWORD=dev LOCAL_DEV=1
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -128,8 +128,11 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | Name | Default | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | local Postgres | Postgres connection string (`postgres://` URLs from hosts are accepted) |
-| `SECRET_KEY` | dev value | Signs the admin login cookie. **Set this in production.** |
-| `ADMIN_PASSWORD` | unset | Password for `/admin`. Admin is off when unset. |
+| `SECRET_KEY` | dev value | Signs the admin login cookie. With Admin on, the app won't start without a random one of 32+ characters |
+| `ADMIN_PASSWORD` | unset | Password for `/admin`, 12+ characters. Admin is off when unset. |
+| `LOCAL_DEV` | false | Allows weak secrets and logging in over plain HTTP. Only for your own computer |
+| `REFRESH_TOKEN` | unset | Lets the host's scheduler call `/internal/refresh` and `/internal/backup`, which are off when unset |
+| `CLIENT_IP_HEADER` | unset | Header the proxy in front puts the visitor's address in, for the login limit |
 | `NINJA_USER_AGENT` | `poe-tools/0.1 (...)` | poe.ninja asks for a descriptive User-Agent; add a contact URL |
 | `SOURCE_USER_AGENT` | `poe-tools/0.1 (...)` | Sent to poedb and wraeclast.cards |
 | `FETCH_INTERVAL_MINUTES` | 30 | How often to pull poe.ninja (its PoE1 data changes about every 15 min) |
@@ -141,11 +144,9 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 | `LOW_EXCHANGE_VOLUME_CHAOS` | 1000 | Daily trade volume below this flags a tattoo or runegraft price |
 | `HISTORY_FULL_DAYS` | 7 | Days of hourly price history to keep before thinning to daily |
 
-## Deploy on Railway
+## Hosting
 
-1. New project → **Deploy from GitHub repo** → `poe-tools`.
-2. Add a **PostgreSQL** database to the project, then on the web service set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}`.
-3. Set `SECRET_KEY` (any long random string) and `ADMIN_PASSWORD`.
-4. Under Networking, **Generate Domain**. `railway.json` runs migrations on each deploy and starts one worker.
+The site is set up for Cloudflare with a Neon database: see [docs/hosting.md](docs/hosting.md).
 
-Keep it at one worker/replica: the price fetch runs inside the web process.
+Any host that runs a Dockerfile works too (`railway.json` is for Railway). Set `DATABASE_URL`, `SECRET_KEY` and `ADMIN_PASSWORD`,
+and keep it at one worker/replica: the price fetch runs inside the web process.

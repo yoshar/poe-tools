@@ -3,7 +3,7 @@
   if (!$("costs")) return;
   const esc = Items.esc;
   const { price, pct, signed, ago } = GemTable;
-  let market = null;
+  let market = null; // the server's answer, at poe.ninja's costs
   let current = null; // the calculator's last answer
   const query = new URLSearchParams(location.search);
 
@@ -130,19 +130,27 @@
     return p;
   }
 
+  // The visitor's cost, or poe.ninja's while the box is empty or half typed.
+  function cost(id, ninja) {
+    const v = $(id).value.trim() === "" ? NaN : Number($(id).value);
+    return v >= 0 ? v : ninja || 0;
+  }
+  const showMarket = () =>
+    market && marketTable.set(market.gems.map((g) => GemCosts.apply(g, cost("vaal_cost", market.vaal_orb_ninja), cost("lens_cost", market.lens_ninja))));
+
   let marketSeq = 0;
   async function loadMarket() {
     const mine = ++marketSeq;
-    const r = await fetch("/api/tools/gem-corruption?" + costParams());
+    const r = await fetch("/api/tools/gem-corruption");
     if (mine !== marketSeq) return;
-    if (!r.ok) return void ($("summary").textContent = "Couldn't load prices. Check the numbers above.");
+    if (!r.ok) return void ($("summary").textContent = "Couldn't load prices.");
     market = await r.json();
     if (mine !== marketSeq) return;
     $("summary").textContent = `${market.league} · all prices in chaos · updated ${ago(market.prices_updated_at)}`;
     if (market.vaal_orb_ninja != null) $("vaal_cost").placeholder = price(market.vaal_orb_ninja, 2) + " (poe.ninja)";
     if (market.lens_ninja != null) $("lens_cost").placeholder = price(market.lens_ninja, 1) + " (poe.ninja)";
     picker.set(market.gems.map((g) => ({ name: g.name, icon: g.item.icon })));
-    marketTable.set(market.gems);
+    showMarket();
     if (!$("gem").value) {
       const top = market.gems.find((g) => !g.unreliable && !g.gamble) || market.gems[0];
       if (top) $("gem").value = top.name;
@@ -173,7 +181,7 @@
     return () => (clearTimeout(t), (t = setTimeout(fn, 250)));
   };
   const reload = () => loadMarket().then(loadGem);
-  const soonAll = later(reload), soonGem = later(loadGem);
+  const soonAll = later(() => (showMarket(), loadGem())), soonGem = later(loadGem);
 
   for (const id of ["vaal_cost", "lens_cost"]) {
     if (query.get(id)) $(id).value = query.get(id);
@@ -201,5 +209,5 @@
   document.addEventListener("divine-rate", renderCalc);
 
   reload();
-  setInterval(reload, 5 * 60 * 1000); // pick up new prices while the page is open
+  Items.keepFresh(reload);
 })();

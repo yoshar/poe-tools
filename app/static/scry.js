@@ -70,5 +70,5 @@
   $("min-price").addEventListener("input", () => (clearTimeout(timer), (timer = setTimeout(load, 250))));
   $("skip-weak").addEventListener("change", load);
   load();
-  setInterval(load, 5 * 60 * 1000); // pick up new prices while the page is open
+  Items.keepFresh(load);
 })();
