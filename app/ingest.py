@@ -1,9 +1,11 @@
 """Pull poe.ninja prices for every league into the database."""
+import json
 import logging
+from collections.abc import Iterator
 from datetime import timedelta
 
-from sqlalchemy import delete, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import TextClause, delete, func, select, text
+from sqlalchemy.orm import Session, aliased
 
 from .config import settings
 from .models import FetchLog, ItemPrice, League, Patch, PriceHistory, utcnow
@@ -42,11 +44,11 @@ def sync_leagues(session: Session, client: NinjaClient) -> League | None:
     newest = session.get(League, listed[0]["id"])
     previous = current_league(session)
     if previous is None or previous.id != newest.id:
+        # The patch first: if this stops halfway, the league still counts as new and the next run does both.
+        roll_patch_for_league(session, newest.name, had_previous=previous is not None)
         if previous is not None:
             previous.is_current = False
         newest.is_current = True
-        session.flush()
-        roll_patch_for_league(session, newest.name, had_previous=previous is not None)
     session.flush()
     return newest
 
@@ -84,86 +86,107 @@ def _last_history_time(session: Session, league_id: str, category: str):
     )
 
 
+# One statement saves thousands of rows: they travel as a single JSON value, since D1 allows 100 values per statement.
+LINE_FIELDS = [
+    "name", "base_type", "variant", "corrupted", "links", "chaos_value", "divine_value", "listing_count", "volume_chaos",
+    "icon", "details", "item_class", "gem_level", "gem_quality", "sample_count", "days_priced",
+]
+HISTORY_FIELDS = ["chaos_value", "listing_count", "volume_chaos"]
+MAX_JSON = 1_000_000  # characters; D1 takes 2 MB per value
+
+
+def _insert(table: str, fields: list[str], then: str = "") -> TextClause:
+    values = ", ".join(f"json_extract(value, '$[{i}]')" for i in range(len(fields)))
+    return text(
+        f"INSERT INTO {table} (league_id, category, {', '.join(fields)}) "
+        f"SELECT :league, :category, {values} FROM json_each(:rows) WHERE true {then}"
+    )
+
+
+SAVE_PRICES = _insert(
+    "item_prices", ["item_key", "updated_at", *LINE_FIELDS],
+    "ON CONFLICT (league_id, category, item_key) DO UPDATE SET "
+    + ", ".join(f"{f} = excluded.{f}" for f in ["updated_at", *LINE_FIELDS] if f != "name"),
+)
+SAVE_HISTORY = _insert("price_history", ["item_key", "recorded_at", *HISTORY_FIELDS])
+
+
+def _parts(rows: list[list]) -> Iterator[str]:
+    """The rows as JSON lists, each small enough for one value."""
+    part, size = [], 0
+    for row in rows:
+        encoded = json.dumps(row)
+        if part and size + len(encoded) > MAX_JSON:
+            yield f"[{','.join(part)}]"
+            part, size = [], 0
+        part.append(encoded)
+        size += len(encoded) + 1
+    if part:
+        yield f"[{','.join(part)}]"
+
+
 def store_category(session: Session, league: League, category: str, result) -> int:
     now = utcnow()
-    existing = {
-        p.item_key: p
-        for p in session.scalars(
-            select(ItemPrice).where(ItemPrice.league_id == league.id, ItemPrice.category == category)
-        )
-    }
     last = _last_history_time(session, league.id, category)
-    if last is not None and last.tzinfo is None:  # SQLite drops tz info
-        last = last.replace(tzinfo=now.tzinfo)
     write_history = category not in NO_HISTORY and (last is None or now - last >= HISTORY_MIN_GAP)
 
-    seen = set()
+    lines = {}
     for ln in result.lines:
-        if ln.item_key in seen:
-            continue
-        seen.add(ln.item_key)
-        row = existing.get(ln.item_key)
-        if row is None:
-            row = ItemPrice(league_id=league.id, category=category, item_key=ln.item_key)
-            session.add(row)
-        row.name = ln.name
-        row.base_type = ln.base_type
-        row.variant = ln.variant
-        row.corrupted = ln.corrupted
-        row.links = ln.links
-        row.chaos_value = ln.chaos_value
-        row.divine_value = ln.divine_value
-        row.listing_count = ln.listing_count
-        row.volume_chaos = ln.volume_chaos
-        row.icon = ln.icon
-        row.details = ln.details
-        row.item_class = ln.item_class
-        row.gem_level = ln.gem_level
-        row.gem_quality = ln.gem_quality
-        row.sample_count = ln.sample_count
-        row.days_priced = ln.days_priced
-        row.updated_at = now
-        if write_history:
-            session.add(
-                PriceHistory(
-                    league_id=league.id,
-                    category=category,
-                    item_key=ln.item_key,
-                    recorded_at=now,
-                    chaos_value=ln.chaos_value,
-                    listing_count=ln.listing_count,
-                    volume_chaos=ln.volume_chaos,
-                )
-            )
-    # Items poe.ninja no longer lists are removed from "current" prices (history keeps them).
-    for key, row in existing.items():
-        if key not in seen:
-            session.delete(row)
+        lines.setdefault(ln.item_key, [getattr(ln, f) for f in LINE_FIELDS])
+    mine = (ItemPrice.league_id == league.id, ItemPrice.category == category)
+    columns = [getattr(ItemPrice, f) for f in LINE_FIELDS]
+    before = {row.item_key: list(row) for row in session.execute(select(ItemPrice.item_key, *columns).where(*mine))}
+    before = {key: row[1:] for key, row in before.items()}
+
+    # Items poe.ninja no longer lists are removed from "current" prices (history keeps them). A renamed one starts over,
+    # because the update below leaves the name alone.
+    gone = [k for k, row in before.items() if k not in lines or row[0] != lines[k][0]]
+    if gone:
+        listed = select(func.json_each(json.dumps(gone)).table_valued("value").c.value)
+        session.execute(delete(ItemPrice).where(*mine, ItemPrice.item_key.in_(listed)).execution_options(synchronize_session=False))
+    # Only what changed is written: D1 counts written rows, and most prices are the same as half an hour ago.
+    stored = now.strftime("%Y-%m-%d %H:%M:%S.%f")  # as SQLAlchemy stores it
+    changed = [[k, stored, *row] for k, row in lines.items() if before.get(k) != row]
+    for part in _parts(changed):
+        session.execute(SAVE_PRICES, {"league": league.id, "category": category, "rows": part})
+    if write_history:
+        points = [[k, stored, *(row[LINE_FIELDS.index(f)] for f in HISTORY_FIELDS)] for k, row in lines.items()]
+        for part in _parts(points):
+            session.execute(SAVE_HISTORY, {"league": league.id, "category": category, "rows": part})
     # The Currency exchange is the source of the divine rate; other categories only fill it in if missing.
     if result.chaos_per_divine and (category == "Currency" or league.chaos_per_divine is None):
         league.chaos_per_divine = result.chaos_per_divine
         league.rate_updated_at = now
-    return len(seen)
+    return len(lines)
+
+
+PRUNE_AT_ONCE = 10_000  # D1 stops statements that change too many rows
 
 
 def prune_history(session: Session) -> None:
     """Keep every point for history_full_days, then only the first point of each day."""
     cutoff = utcnow() - timedelta(days=settings.history_full_days)
-    session.execute(
-        text(
-            """
-            DELETE FROM price_history WHERE id IN (
-              SELECT id FROM (
-                SELECT id, ROW_NUMBER() OVER (
-                  PARTITION BY league_id, category, item_key, date(recorded_at)
-                  ORDER BY recorded_at) AS rn
-                FROM price_history WHERE recorded_at < :cutoff
-              ) t WHERE rn > 1
-            )
-            """
-        ),
-        {"cutoff": cutoff},
+    earlier = aliased(PriceHistory)
+    day = func.date(PriceHistory.recorded_at)
+    old = select(PriceHistory.id).where(
+        PriceHistory.recorded_at < cutoff,
+        select(earlier.id).where(
+            earlier.league_id == PriceHistory.league_id, earlier.category == PriceHistory.category,
+            earlier.item_key == PriceHistory.item_key, earlier.recorded_at >= day, earlier.recorded_at < PriceHistory.recorded_at,
+        ).exists(),
     )
+    ids = list(session.scalars(old))
+    for i in range(0, len(ids), PRUNE_AT_ONCE):
+        chunk = select(func.json_each(json.dumps(ids[i:i + PRUNE_AT_ONCE])).table_valued("value").c.value)
+        session.execute(delete(PriceHistory).where(PriceHistory.id.in_(chunk)).execution_options(synchronize_session=False))
+        session.commit()
+
+
+def _first_today(session: Session) -> bool:
+    """Whether no fetch has finished yet today, for work that is only needed once a day."""
+    today = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    done = select(FetchLog.id).where(FetchLog.source == "poe.ninja", FetchLog.ok, FetchLog.started_at >= today)
+    return session.scalar(done.limit(1)) is None
 
 
 def run_fetch(session: Session, client: NinjaClient) -> FetchLog:
@@ -194,8 +217,8 @@ def run_fetch(session: Session, client: NinjaClient) -> FetchLog:
             if changed:
                 league.prices_updated_at = utcnow()
             session.commit()
-        prune_history(session)
-        session.commit()
+        if _first_today(session):
+            prune_history(session)
     except Exception as exc:
         ok = False
         session.rollback()
@@ -221,15 +244,7 @@ def refresh_currency(session: Session, client: NinjaClient) -> League | None:
     league = current_league(session)
     if league is None:
         return None
-    last = session.scalar(
-        select(ItemPrice.updated_at)
-        .where(ItemPrice.league_id == league.id, ItemPrice.category == "Currency")
-        .order_by(ItemPrice.updated_at.desc())
-        .limit(1)
-    )
-    now = utcnow()
-    if last is not None and last.tzinfo is None:
-        last = last.replace(tzinfo=now.tzinfo)
+    last, now = league.rate_updated_at, utcnow()
     if last is not None and now - last < CURRENCY_MIN_AGE:
         return league
     try:

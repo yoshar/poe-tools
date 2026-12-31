@@ -1,26 +1,53 @@
 // Runs the app (the repository's Dockerfile) on Cloudflare: starts its container when someone visits, passes requests on,
 // and does on a schedule what the app's own timers do elsewhere. See docs/hosting.md.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 
 interface Env {
   APP: DurableObjectNamespace<App>;
-  BACKUPS: R2Bucket;
+  DB: D1Database;
   LOCATION: DurableObjectLocationHint;
-  DATABASE_URL: string;
   SECRET_KEY: string;
   ADMIN_PASSWORD: string;
   REFRESH_TOKEN: string;
 }
 
+declare global {
+  namespace Cloudflare {
+    interface GlobalProps {
+      mainModule: typeof import("./worker"); // so that ctx.exports knows Database
+    }
+  }
+}
+
 const PORT = 8000;
 const STOP_AFTER_MS = 10 * 60 * 1000; // without a request
 const START_ATTEMPTS = 300; // 200 ms apart
-const BACKUP_CRON = "10 9 * * *"; // the same text as in wrangler.jsonc
-const KEEP_BACKUPS_DAYS = 30;
+const DATABASE_HOST = "d1.internal"; // made up: only the container can use it, and it leads to Database below
 // CPU is billed only while it works, memory for as long as the app runs.
 const SIZE = { vcpu: 1, memoryMib: 1024, diskMb: 4000 };
 
-// One copy only: it holds the login limit and the refresh lock in memory.
+interface Statement {
+  sql: string;
+  params: (string | number | null)[];
+}
+
+/** Runs the app's SQL on D1. The other half is app/d1.py. Not reachable from outside: only the container's requests get here. */
+export class Database extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    try {
+      const statements = (await request.json<Statement[]>()).map(({ sql, params }) => this.env.DB.prepare(sql).bind(...params));
+      if (new URL(request.url).pathname === "/read") {
+        return Response.json(await statements[0].raw({ columnNames: true })); // the first row has the column names
+      }
+      await this.env.DB.batch(statements); // all or nothing
+      return Response.json([]);
+    } catch (error) {
+      return new Response(String(error), { status: 500 });
+    }
+  }
+}
+
+// One copy only: it numbers new rows, and holds the login limit and the refresh lock in memory.
 export class App extends DurableObject<Env> {
   private starting?: Promise<void>;
   private watching = false;
@@ -39,9 +66,14 @@ export class App extends DurableObject<Env> {
     if (image && image !== container.images.app) {
       await container.destroy();
     } else if (container.running) {
+      await this.connectDatabase();
       await container.setInactivityTimeout(STOP_AFTER_MS);
       this.watch();
     }
+  }
+
+  private async connectDatabase(): Promise<void> {
+    await this.ctx.container!.interceptOutboundHttp(DATABASE_HOST, this.ctx.exports.Database);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -53,27 +85,13 @@ export class App extends DurableObject<Env> {
   }
 
   async refresh(): Promise<void> {
-    const response = await this.internal("/internal/refresh", "POST");
-    await response.body?.cancel();
-  }
-
-  async backup(): Promise<void> {
-    const day = 24 * 60 * 60 * 1000;
-    const response = await this.internal("/internal/backup", "GET");
-    await this.env.BACKUPS.put(`poe-tools-${new Date().toISOString().slice(0, 10)}.dump`, response.body);
-    const { objects } = await this.env.BACKUPS.list({ prefix: "poe-tools-" });
-    const old = objects.filter((o) => o.uploaded.getTime() < Date.now() - KEEP_BACKUPS_DAYS * day);
-    if (old.length) await this.env.BACKUPS.delete(old.map((o) => o.key));
-  }
-
-  private async internal(path: string, method: string): Promise<Response> {
     await this.ready();
-    const response = await this.ctx.container!.getTcpPort(PORT).fetch(`http://app${path}`, {
-      method,
+    const response = await this.ctx.container!.getTcpPort(PORT).fetch("http://app/internal/refresh", {
+      method: "POST",
       headers: { Authorization: `Bearer ${this.env.REFRESH_TOKEN}` },
     });
-    if (!response.ok) throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
-    return response;
+    if (!response.ok) throw new Error(`The refresh answered ${response.status}: ${await response.text()}`);
+    await response.body?.cancel();
   }
 
   private ready(): Promise<void> {
@@ -86,12 +104,13 @@ export class App extends DurableObject<Env> {
     const container = this.ctx.container!;
     if (container.running && this.watching) return;
     if (!container.running) {
+      await this.connectDatabase();
       container.start({
         image: container.images.app,
         instance: SIZE,
-        enableInternet: true, // for the database and the price sources
+        enableInternet: true, // for the price sources
         env: {
-          DATABASE_URL: this.env.DATABASE_URL,
+          DATABASE_URL: `sqlite+d1://${DATABASE_HOST}`,
           SECRET_KEY: this.env.SECRET_KEY,
           ADMIN_PASSWORD: this.env.ADMIN_PASSWORD,
           REFRESH_TOKEN: this.env.REFRESH_TOKEN,
@@ -141,8 +160,7 @@ export default {
     }
   },
 
-  async scheduled(controller, env): Promise<void> {
-    if (controller.cron === BACKUP_CRON) await app(env).backup();
-    else await app(env).refresh();
+  async scheduled(_controller, env): Promise<void> {
+    await app(env).refresh();
   },
 } satisfies ExportedHandler<Env>;

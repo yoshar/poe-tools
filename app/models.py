@@ -12,19 +12,17 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     JSON,
     Boolean,
-    DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
-    LargeBinary,
     String,
     Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .db import Base
+from .db import Base, UtcDateTime
 
 
 def utcnow() -> datetime:
@@ -44,20 +42,21 @@ class League(Base):
     # The current challenge league (poe.ninja lists it first). Only this league is fetched and shown.
     is_current: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     chaos_per_divine: Mapped[float | None] = mapped_column(Float, nullable=True)
-    rate_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    prices_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    rate_updated_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    prices_updated_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class ItemPrice(Base):
     """Latest known price of one item line in one league."""
 
     __tablename__ = "item_prices"
+    __table_args__ = (Index("ix_item_prices_name", "league_id", "category", "name"),)
 
     league_id: Mapped[str] = mapped_column(ForeignKey("leagues.id", ondelete="CASCADE"), primary_key=True)
     category: Mapped[str] = mapped_column(String(50), primary_key=True)  # poe.ninja type, e.g. UniqueJewel
     item_key: Mapped[str] = mapped_column(String(255), primary_key=True)
-    name: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(String(255))
     base_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
     variant: Mapped[str | None] = mapped_column(String(255), nullable=True)
     corrupted: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -75,7 +74,7 @@ class ItemPrice(Base):
     item_class: Mapped[int | None] = mapped_column(Integer, nullable=True)  # poe.ninja itemClass; 3 = normal unique
     gem_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     gem_quality: Mapped[int | None] = mapped_column(Integer, nullable=True)  # null means no quality
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
 
 class PriceHistory(Base):
@@ -86,7 +85,7 @@ class PriceHistory(Base):
     league_id: Mapped[str] = mapped_column(ForeignKey("leagues.id", ondelete="CASCADE"))
     category: Mapped[str] = mapped_column(String(50))
     item_key: Mapped[str] = mapped_column(String(255))
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    recorded_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     chaos_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     listing_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     volume_chaos: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -94,10 +93,11 @@ class PriceHistory(Base):
 
 class FetchLog(Base):
     __tablename__ = "fetch_log"
+    __table_args__ = (Index("ix_fetch_log_source", "source", "started_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     source: Mapped[str] = mapped_column(String(20), default="poe.ninja", server_default="poe.ninja")  # or "wiki", "poedb", "wraeclast.cards"
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     message: Mapped[str] = mapped_column(Text, default="")
@@ -110,7 +110,7 @@ class SavedResult(Base):
 
     name: Mapped[str] = mapped_column(String(50), primary_key=True)
     stamp: Mapped[str] = mapped_column(String(64))  # hash of everything the answer depends on
-    body: Mapped[bytes] = mapped_column(LargeBinary)  # gzipped JSON
+    body: Mapped[str] = mapped_column(Text)  # gzipped JSON, in base64
 
 
 # ------------------------------------------------------------------ game data
@@ -132,7 +132,7 @@ class Patch(Base):
     assumed_weights: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # What the PoE Wiki said at the last sync, per list, so the next one can tell its changes from edits made by hand.
     wiki_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
     garish_outcomes: Mapped[list["GarishOutcome"]] = relationship(
         back_populates="patch", cascade="all, delete-orphan", order_by="GarishOutcome.name"

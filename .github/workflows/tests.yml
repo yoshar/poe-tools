@@ -6,15 +6,6 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: poetools_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,11 +14,11 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Migrations apply to an empty database and match the models
         run: alembic upgrade head && alembic check
-        env:
-          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/poetools_test
       - run: python -m pytest -q
+      - name: The same tests, with Cloudflare D1's rules
+        run: python -m pytest -q
         env:
-          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/poetools_test
+          TEST_D1: "1"
   cloudflare:
     runs-on: ubuntu-latest
     defaults:

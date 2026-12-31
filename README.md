@@ -45,7 +45,7 @@ to check, a warning shows in the header of every page.
 
 ## How it works
 
-- **FastAPI + Postgres.** One web process; a background job fetches poe.ninja every 30 minutes for the
+- **FastAPI + SQLite.** Hosted, the database is Cloudflare D1, which is SQLite too. One web process; a background job fetches poe.ninja every 30 minutes for the
   **current challenge league only** (the first league poe.ninja lists): Currency and Divination Card exchange,
   the Unique Weapon, Armour, Accessory, Flask and Jewel overviews, Skill Gems and Temples, and the Tattoo and
   Runegraft exchange. Standard and Hardcore are not fetched. The divine rate in the nav bar comes from the
@@ -92,9 +92,9 @@ Show items with the shared component so every page gets the same icon, wiki link
 Needs Docker Desktop running.
 
 ```bash
-docker compose up -d --build                  # start Postgres + the app, then open http://localhost:8000
+docker compose up -d --build                  # start the app, then open http://localhost:8000
 docker compose logs -f web                    # watch the app (Ctrl+C stops watching, not the app)
-docker compose run --rm web python -m pytest  # run the tests against the poetools_test database
+docker compose run --rm web python -m pytest  # run the tests, on a database of their own
 docker compose down                           # stop; the database is kept
 docker compose down -v                        # DELETES the local database and all price history; avoid
 ```
@@ -102,24 +102,34 @@ docker compose down -v                        # DELETES the local database and a
 Migrations run on start, the Garish Power list is seeded into an empty database, and poe.ninja is fetched right
 away and then every 30 minutes. `/admin` password is `admin` (set `ADMIN_PASSWORD` to change it). Edits under
 `app/`, `alembic/` and `tests/` are picked up without a rebuild (the app reloads itself); after changing
-`requirements*.txt` run `up -d --build` again. Postgres is reachable on `localhost:5433` (user/password `postgres`).
+`requirements*.txt` run `up -d --build` again. The database is a SQLite file, `/data/poetools.db` in the container.
 
-If you created the database volume before `poetools_test` was added, run
-`docker compose exec db createdb -U postgres poetools_test` once. Code changes and new migrations only need
-`docker compose up -d --build`; never use `down -v` to pick them up.
+### Copy your old database
+
+Until January 2027 the app used Postgres. To bring that data over, once, before you use the new version:
+
+```bash
+docker compose build
+docker compose stop web
+docker compose --profile old-db up -d --wait db
+docker compose run --rm web python -m app.copy_data from-postgres
+docker compose up -d
+docker compose --profile old-db stop db
+```
+
+This replaces what is in the SQLite database and only reads from the old one, which stays in the `pgdata` volume.
 
 ## Run locally without Docker
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-createdb poetools
-export DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/poetools ADMIN_PASSWORD=dev LOCAL_DEV=1
+export ADMIN_PASSWORD=dev LOCAL_DEV=1
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Tests need a `poetools_test` database: `createdb poetools_test && python -m pytest`.
+Tests: `python -m pytest`. With `TEST_D1=1` they run against a stand-in for Cloudflare D1 with its limits.
 
 After changing `app/models.py`, create a migration: `alembic revision --autogenerate -m "what changed"`.
 
@@ -127,11 +137,11 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 
 | Name | Default | Meaning |
 | --- | --- | --- |
-| `DATABASE_URL` | local Postgres | Postgres connection string (`postgres://` URLs from hosts are accepted) |
+| `DATABASE_URL` | `sqlite:///poetools.db` | A SQLite file (`sqlite:////data/poetools.db`), or `sqlite+d1://d1.internal` on Cloudflare |
 | `SECRET_KEY` | dev value | Signs the admin login cookie. With Admin on, the app won't start without a random one of 32+ characters |
 | `ADMIN_PASSWORD` | unset | Password for `/admin`, 12+ characters. Admin is off when unset. |
 | `LOCAL_DEV` | false | Allows weak secrets and logging in over plain HTTP. Only for your own computer |
-| `REFRESH_TOKEN` | unset | Lets the host's scheduler call `/internal/refresh` and `/internal/backup`, which are off when unset |
+| `REFRESH_TOKEN` | unset | Lets the host's scheduler call `/internal/refresh`, which is off when unset |
 | `CLIENT_IP_HEADER` | unset | Header the proxy in front puts the visitor's address in, for the login limit |
 | `NINJA_USER_AGENT` | `poe-tools/0.1 (...)` | poe.ninja asks for a descriptive User-Agent; add a contact URL |
 | `SOURCE_USER_AGENT` | `poe-tools/0.1 (...)` | Sent to poedb and wraeclast.cards |
@@ -146,7 +156,7 @@ After changing `app/models.py`, create a migration: `alembic revision --autogene
 
 ## Hosting
 
-The site is set up for Cloudflare with a Neon database: see [docs/hosting.md](docs/hosting.md).
+The site is set up for Cloudflare, with its D1 database: see [docs/hosting.md](docs/hosting.md).
 
-Any host that runs a Dockerfile works too (`railway.json` is for Railway). Set `DATABASE_URL`, `SECRET_KEY` and `ADMIN_PASSWORD`,
-and keep it at one worker/replica: the price fetch runs inside the web process.
+Any host that runs a Dockerfile works too (`railway.json` is for Railway). Give it a disk that outlives deploys and
+point `DATABASE_URL` at a file there, set `SECRET_KEY` and `ADMIN_PASSWORD`, and keep it at one worker/replica: the price fetch runs inside the web process.

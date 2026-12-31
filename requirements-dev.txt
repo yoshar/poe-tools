@@ -1,2 +1,3 @@
 -r requirements.txt
 pytest==9.2.0
+psycopg[binary]==3.3.9  # only for app/copy_data.py, to read the old Postgres database

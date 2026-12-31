@@ -3,6 +3,7 @@
 Working out every gem takes over a second of CPU. The answer is stored in the database rather than only in memory, because
 the hosted app is stopped when nobody visits and would otherwise work it out again after every start.
 """
+import base64
 import gzip
 import hashlib
 import json
@@ -43,7 +44,8 @@ def _stamp(session: Session, league: League) -> str:
 
 
 def _find(session: Session, name: str, stamp: str) -> bytes | None:
-    return session.scalar(select(SavedResult.body).where(SavedResult.name == name, SavedResult.stamp == stamp))
+    body = session.scalar(select(SavedResult.body).where(SavedResult.name == name, SavedResult.stamp == stamp))
+    return None if body is None else base64.b64decode(body)
 
 
 def saved_body(session: Session, name: str, stamp: str, work: Callable[[], object]) -> bytes:
@@ -54,7 +56,7 @@ def saved_body(session: Session, name: str, stamp: str, work: Callable[[], objec
             body = _find(session, name, stamp)  # someone else may have just done it
             if body is None:
                 body = gzip.compress(JSONResponse(jsonable_encoder(work())).body, 6)
-                session.merge(SavedResult(name=name, stamp=stamp, body=body))
+                session.merge(SavedResult(name=name, stamp=stamp, body=base64.b64encode(body).decode()))
                 session.commit()
     return body
 

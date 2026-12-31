@@ -4,12 +4,9 @@ from dataclasses import dataclass
 
 
 def _db_url() -> str:
-    url = os.environ.get("DATABASE_URL", "postgresql+psycopg://postgres@localhost:5432/poetools")
-    # Railway and most hosts hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the driver named.
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    if url.startswith("postgresql://"):
-        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    url = os.environ.get("DATABASE_URL") or "sqlite:///poetools.db"
+    if not url.startswith("sqlite"):
+        raise SystemExit("DATABASE_URL must be SQLite (sqlite:////path/to/file.db) or D1 (sqlite+d1://d1.internal)")
     return url
 
 

@@ -15,12 +15,12 @@
   ],
   "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },
   "exports": { "App": { "type": "durable-object", "storage": "sqlite" } },
-  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "poe-tools-backups" }],
-  // Times are UTC. worker.ts tells the two apart by the text, so change both together.
-  "triggers": { "crons": ["*/30 * * * *", "10 9 * * *"] },
+  // Found by its name, so no id is needed here.
+  "d1_databases": [{ "binding": "DB", "database_name": "poe-tools" }],
+  "triggers": { "crons": ["*/30 * * * *"] }, // the refresh
   "vars": {
-    // Where the app first starts; keep it near the Neon database. https://developers.cloudflare.com/durable-objects/reference/data-location/
+    // Where the app first starts; keep it where the database is. https://developers.cloudflare.com/durable-objects/reference/data-location/
     "LOCATION": "enam"
   }
-  // Secrets, set with `npx wrangler secret put NAME`: DATABASE_URL, SECRET_KEY, ADMIN_PASSWORD, REFRESH_TOKEN
+  // Secrets, set with `npx wrangler secret put NAME`: SECRET_KEY, ADMIN_PASSWORD, REFRESH_TOKEN
 }

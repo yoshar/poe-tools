@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app import refreshes, wiki_sync
 from app.models import FetchLog, KingsmarchReward, League, Patch, utcnow
 from app.refreshes import REFRESHES, header_warning, statuses
+from app.saved import forget
 from app.wiki import NO_WEIGHT_NOTE
 from tests.test_wiki import fake_wiki
 
@@ -106,5 +107,6 @@ def test_page_and_header(session):
         page = tc.get("/refreshes").text
         assert "No failures or gaps" in page and "⚠" not in page
         log(session, "poe.ninja", 1, ok=False, message="<b>boom</b>")
+        forget()  # the header is remembered for a minute
         assert "&lt;b&gt;boom" in tc.get("/refreshes").text
         assert "⚠ Check poe.ninja" in tc.get("/").text

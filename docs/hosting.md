@@ -1,44 +1,49 @@
 # Hosting on Cloudflare
 
 The app runs in one [Cloudflare Container](https://developers.cloudflare.com/containers/) built from this repository's
-`Dockerfile`. The database is Postgres at [Neon](https://neon.com). Everything for Cloudflare is in `cloudflare/`:
+`Dockerfile`. Its database is [Cloudflare D1](https://developers.cloudflare.com/d1/), which is SQLite. On your own computer the same
+app uses a plain SQLite file. The parts for Cloudflare:
 
-- `worker.ts` starts the container when someone visits, passes requests to it, and stops it after 10 minutes without any.
-- `wrangler.jsonc` has the settings, including the schedule.
-
-| When (UTC) | What Cloudflare does |
-| --- | --- |
-| Every 30 minutes | Refreshes poe.ninja, and the weekly sources when they are due |
-| Every day at 9:10 | Saves a copy of the database to the R2 bucket `poe-tools-backups`. Copies are kept for 30 days |
+- `cloudflare/worker.ts` starts the container when someone visits, passes requests to it, and stops it after 10 minutes without any.
+  It also runs the app's SQL on D1; only the container can ask it to.
+- `cloudflare/wrangler.jsonc` has the settings, including the schedule: every 30 minutes, poe.ninja is refreshed, and the weekly
+  sources when they are due.
+- `app/d1.py` is what the app uses in place of a normal database connection.
 
 The first visit after a quiet spell waits a few seconds while the app starts.
 
 ## First time
 
-You need Node.js 22 or newer and Docker Desktop running. Run the commands in the `cloudflare` folder.
+You need Node.js 22 or newer and Docker Desktop running. Run the commands in the `cloudflare` folder unless a step says otherwise.
 
-1. **Neon.** Create a project with Postgres **17**, in a US East region. Copy its connection string with "Connection pooling"
-   turned **off**. If you pick another region, change `LOCATION` in `wrangler.jsonc` to the
-   [closest hint](https://developers.cloudflare.com/durable-objects/reference/data-location/).
-2. **Copy your local database** (optional). Do this before the first deploy, while Neon is empty. In the repository folder:
-
-   ```bash
-   docker compose exec db pg_dump -U postgres -Fc -f /tmp/poetools.dump poetools
-   docker compose exec db pg_restore --no-owner --no-privileges -d "NEON_CONNECTION_STRING" /tmp/poetools.dump
-   ```
-
-3. **Cloudflare.** Turn on the Workers Paid plan ($5 a month) and R2 in the dashboard. Then:
+1. **Cloudflare.** Turn on the Workers Paid plan ($5 a month) in the dashboard. Then:
 
    ```bash
    npm install
    npx wrangler login
-   npx wrangler r2 bucket create poe-tools-backups
    ```
+
+2. **Database.** `enam` is eastern North America. For another place, use the
+   [closest hint](https://developers.cloudflare.com/d1/configuration/data-location/) here and for `LOCATION` in `wrangler.jsonc`.
+
+   ```bash
+   npx wrangler d1 create poe-tools --location enam
+   ```
+
+   If it offers to add the database to your configuration, say no: it is already there.
+3. **Copy your local data** (optional). Do this before the first deploy, while the database is empty. If your data is still in the
+   old Postgres database, first follow "Copy your old database" in the README. In the repository folder, with the app running:
+
+   ```bash
+   docker compose exec web python -m app.copy_data to-d1 /data/d1.sql
+   docker compose cp web:/data/d1.sql cloudflare/d1.sql
+   ```
+
+   Then in `cloudflare`: `npx wrangler d1 execute poe-tools --remote --file d1.sql`
 
 4. **Secrets.** Each command asks for the value. If it asks whether to create the Worker, say yes.
 
    ```bash
-   npx wrangler secret put DATABASE_URL      # the Neon connection string
    npx wrangler secret put SECRET_KEY        # random, at least 32 characters
    npx wrangler secret put REFRESH_TOKEN     # random, at least 32 characters, not the same one
    npx wrangler secret put ADMIN_PASSWORD    # at least 12 characters
@@ -57,15 +62,17 @@ You need Node.js 22 or newer and Docker Desktop running. Run the commands in the
 - **Deploy a change:** `npx wrangler deploy` again. To deploy by itself on every merge, connect the repository under the Worker's
   Settings > Builds, with `cloudflare` as the root directory.
 - **See the logs:** `npx wrangler tail`, or the Worker's and the container's pages in the dashboard.
-- **Try it locally:** put the four secrets in `cloudflare/.dev.vars` (never commit it) and run `npm run dev`. For everyday work,
+- **Try it locally:** put the three secrets in `cloudflare/.dev.vars` (never commit it) and run `npm run dev`. For everyday work,
   `docker compose up` is still simpler.
-- **Restore a backup:** download it from the bucket, then
-  `pg_restore --clean --if-exists --no-owner --no-privileges -d "NEON_CONNECTION_STRING" FILE`, with pg_restore 17 or newer.
+- **Go back in time:** D1 keeps 30 days of history by itself. `npx wrangler d1 time-travel restore poe-tools --timestamp=2027-01-31T12:00:00Z`
+  puts the database back as it was then. It replaces what is there now, and prints how to undo that.
+- **Keep a copy of your own:** `npx wrangler d1 export poe-tools --remote --output backup.sql`. It is ordinary SQL that SQLite can
+  read anywhere, which is also the way to move away from Cloudflare.
 
 ## What grows with visitors
 
-- **Neon** sleeps after 5 minutes without a query. The refreshes alone keep it well within the free plan's 100 compute hours. Visits
-  around the clock would not: always on is about 180 a month, roughly $20 on the paid plan. The free plan also stops at 1 GB. Price
-  history is what fills it; lower `HISTORY_FULL_DAYS` if it gets close.
+- **D1** is part of the $5 plan: 25 billion rows read, 50 million rows written and 5 GB stored a month. Writing doesn't depend on
+  visitors, only on the refreshes: 12,000 prices that all change every half hour would come to about 26 million rows a month.
+  Storage beyond 5 GB is $0.75 per GB a month. Price history is what fills it; lower `HISTORY_FULL_DAYS` if it gets close.
 - **The container** is billed for memory while it runs, at most about $7 a month on top of the plan, and for the CPU it uses.
-- **Only one copy** of the app may run: the login limit and the remembered answers are in its memory.
+- **Only one copy** of the app may run: it numbers new rows, and the login limit and the remembered answers are in its memory.

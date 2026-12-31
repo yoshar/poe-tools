@@ -12,12 +12,13 @@ from .auth import NeedsLogin
 from .config import settings
 from .db import SessionLocal
 from .routers import admin, admin_scry, internal, public
-from .saved import forget
+from .saved import forget, remember
 from .scry_sources import seed_scry
 from .seed import seed_if_empty
 from .templating import templates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # on Cloudflare every query is a request
 
 
 @asynccontextmanager
@@ -57,8 +58,11 @@ def nav_league():
     """Current league and divine rate for the nav bar on every page."""
     from .ingest import current_league
 
-    with SessionLocal() as session:
-        return current_league(session)
+    def read():
+        with SessionLocal() as session:
+            return current_league(session)
+
+    return remember(("nav_league",), read)
 
 
 templates.env.globals["nav_league"] = nav_league
@@ -68,8 +72,11 @@ def nav_warning() -> str | None:
     """Shown in the header of every page when a refresh failed, is late or found something to check."""
     from .refreshes import header_warning
 
-    with SessionLocal() as session:
-        return header_warning(session)
+    def read():
+        with SessionLocal() as session:
+            return header_warning(session)
+
+    return remember(("nav_warning",), read)
 
 
 templates.env.globals["nav_warning"] = nav_warning

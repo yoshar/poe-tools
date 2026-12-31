@@ -1,7 +1,5 @@
 """What hosting needs: safe secrets, limited logins, saved answers, and the URLs the host's scheduler calls."""
 import dataclasses
-import shutil
-import subprocess
 
 import pytest
 from fastapi.testclient import TestClient
@@ -136,7 +134,6 @@ def test_repeated_questions_are_answered_from_memory_until_an_edit(client, sessi
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer nope"}, {"Authorization": "Bearer "}])
 def test_internal_urls_are_hidden_without_the_token(client, headers):
     assert client.post("/internal/refresh", headers=headers).status_code == 404
-    assert client.get("/internal/backup", headers=headers).status_code == 404
 
 
 def test_refresh_runs_every_job_and_saves_the_gem_lists(client, session, monkeypatch, worked_out):
@@ -155,12 +152,3 @@ def test_refresh_runs_every_job_and_saves_the_gem_lists(client, session, monkeyp
     assert session.query(SavedResult).count() == 2
     client.get(GEMS)
     assert len(worked_out) == 1
-
-
-@pytest.mark.skipif(not shutil.which("pg_dump"), reason="needs pg_dump")
-def test_backup_is_a_readable_dump(client, tmp_path):
-    r = client.get("/internal/backup", headers=TOKEN)
-    assert r.status_code == 200 and int(r.headers["content-length"]) == len(r.content)
-    (tmp_path / "b.dump").write_bytes(r.content)
-    listed = subprocess.run(["pg_restore", "--list", tmp_path / "b.dump"], capture_output=True, text=True, check=True).stdout
-    assert "TABLE DATA public patches" in listed and "TABLE DATA public saved_results" not in listed
