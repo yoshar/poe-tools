@@ -1,5 +1,5 @@
 """A stand-in for Cloudflare D1 behind the Worker, with the limits that matter here: 100 values and 100 KB per statement,
-2 MB per value, one batch or read at a time. `python -m pytest` with TEST_D1=1 runs every test against it.
+2 MB per value, no temporary tables, one batch or read at a time. `python -m pytest` with TEST_D1=1 runs every test against it.
 """
 import json
 import sqlite3
@@ -14,6 +14,7 @@ class FakeD1:
     def __init__(self):
         self.db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.set_authorizer(lambda _action, _a, _b, database, _by: sqlite3.SQLITE_DENY if database == "temp" else sqlite3.SQLITE_OK)
         self.lock = threading.Lock()
         self.requests: list[str] = []
 

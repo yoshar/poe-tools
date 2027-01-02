@@ -42,6 +42,7 @@ export class Database extends WorkerEntrypoint<Env> {
       await this.env.DB.batch(statements); // all or nothing
       return Response.json([]);
     } catch (error) {
+      console.error("D1:", error);
       return new Response(String(error), { status: 500 });
     }
   }

@@ -55,6 +55,8 @@ class Cursor:
     def execute(self, sql: str, params=()):
         sql, params = fit_params(sql, list(params))
         self.description, self._rows = None, iter(())
+        if sql.startswith("PRAGMA temp."):
+            return self  # SQLAlchemy looks for temporary tables too; D1 has none and refuses the question
         if _READS.match(sql) or _RETURNING.search(sql):
             self.connection.send_pending()
             columns, *rows = self.connection.post("read", [{"sql": sql, "params": params}]) or [[]]
