@@ -72,6 +72,7 @@ class Status:
     failed_count: int = 0
     problems: list[Problem] = field(default_factory=list)
     runs: list[FetchLog] = field(default_factory=list)
+    source: str | None = None  # for its refresh button; None: has none
 
     @property
     def needs_a_look(self) -> bool:
@@ -99,6 +100,7 @@ def _status(session: Session, r: Refresh, now: datetime) -> Status:
         next_due=good.started_at + r.every if good else None,
         message=(_failure(last) if not last.ok and not running else last.message) if last else "",
         runs=runs[:10],
+        source=r.source,
     )
 
     finished = [x for x in runs if not (running and x is last)]

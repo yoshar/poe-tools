@@ -14,6 +14,8 @@ from ..ingest import run_fetch
 from ..models import FetchLog, GarishOutcome, KingsmarchReward, League, Patch, T0Unique
 from ..patches import copy_patch, current_patch, garish_diff, kingsmarch_diff, set_current, t0_diff
 from ..ninja import NinjaClient
+from ..refreshes import REFRESHES
+from ..scheduler import refresh_now, running
 from ..templating import templates
 from ..tools.gems import rules_for
 from ..tools.kingsmarch import PORT_NAMES
@@ -80,6 +82,22 @@ def wiki_now(session: Session = Depends(get_session)):
     finally:
         client.close()
     return _back("/admin")
+
+
+@router.post("/refresh", dependencies=[Depends(require_admin)])
+def refresh(source: str = Form(...)):
+    """The buttons on /refreshes. How it went shows there."""
+    known = [r.source for r in REFRESHES]
+    if source != "all" and source not in known:
+        raise HTTPException(400, "No such source")
+    if not running.acquire(blocking=False):
+        return _back("/refreshes?busy=1")
+    try:
+        for name in known if source == "all" else [source]:
+            refresh_now(name)
+    finally:
+        running.release()
+    return _back("/refreshes")
 
 
 @router.post("/patches", dependencies=[Depends(require_admin)])

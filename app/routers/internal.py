@@ -3,7 +3,6 @@
 Used on Cloudflare, where the app is stopped between visits, so it can't keep its own timers (cloudflare/worker.ts).
 """
 import hmac
-import threading
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -11,10 +10,10 @@ from ..config import settings
 from ..db import SessionLocal
 from ..ingest import current_league
 from ..saved import save_now
-from ..scheduler import run_due
+from ..scheduler import run_due, running
 from ..tools import gems
 
-_running = threading.Lock()
+BUTTON_WAIT = 120  # seconds to let a refresh someone started by hand finish first
 
 
 def require_token(request: Request) -> None:
@@ -37,11 +36,11 @@ def _save_slow_answers() -> None:
 
 @router.post("/refresh")
 def refresh():
-    if not _running.acquire(blocking=False):
+    if not running.acquire(timeout=BUTTON_WAIT):
         raise HTTPException(409, "A refresh is already running")
     try:
         run_due()
         _save_slow_answers()
     finally:
-        _running.release()
+        running.release()
     return {"ok": True}

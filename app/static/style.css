@@ -91,6 +91,10 @@ pre { margin: 0; white-space: pre-wrap; }
 .btn:hover { filter: brightness(1.08); }
 @media (prefers-color-scheme: dark) { .btn { color: #1a1206; } }
 
+.refresh-form { margin: 0; }
+.refresh-form button { white-space: nowrap; }
+.refresh-form button:disabled { opacity: 0.6; cursor: default; }
+
 /* --- card price callout --- */
 .callout { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between;
   background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }

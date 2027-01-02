@@ -12,4 +12,16 @@
     t.title = t.textContent;
     t.textContent = `${d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${ago(d)})`;
   }
+  // A refresh can take a minute, and a second click would only be turned away.
+  const buttons = [...document.querySelectorAll(".refresh-form button")];
+  const labels = buttons.map((b) => b.textContent);
+  for (const form of document.querySelectorAll(".refresh-form")) {
+    form.addEventListener("submit", () => {
+      for (const b of buttons) b.disabled = true;
+      form.querySelector("button").textContent = "Refreshing…";
+    });
+  }
+  addEventListener("pageshow", (e) => { // the browser's Back button can bring the page back as it was left
+    if (e.persisted) buttons.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; });
+  });
 })();
