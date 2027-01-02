@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import sessionmaker
@@ -44,6 +46,14 @@ def test_a_change_is_saved_whole_or_not_at_all(d1_session, server):
     d1_session.rollback()
     assert server.requests.count("/batch") == 1
     assert d1_session.scalars(select(Patch.name)).all() == ["One"] and d1_session.get(League, "L") is None
+
+
+def test_the_migrations_build_an_empty_d1(server, monkeypatch):
+    monkeypatch.setattr(db, "engine", make_engine("sqlite+d1://d1.internal"))
+    command.upgrade(Config("alembic.ini"), "head")
+    command.upgrade(Config("alembic.ini"), "head")  # as on every later start
+    tables = {name for (name,) in server.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert tables >= {"alembic_version", *Base.metadata.tables}
 
 
 def test_a_rollback_sends_nothing(d1_session, server):
