@@ -332,8 +332,10 @@ def run_sync(session: Session, name: str, sync, client) -> FetchLog:
 SOURCES = [("poedb", sync_poedb, PoedbClient), ("wraeclast.cards", sync_wraeclast, WraeclastClient)]
 
 
-def sync_sources(session: Session, force: bool = False) -> None:
+def sync_sources(session: Session, force: bool = False, only: str | None = None) -> None:
     for name, sync, make_client in SOURCES:
+        if only is not None and name != only:
+            continue
         if not force and not is_due(session, name):
             continue
         client = make_client()

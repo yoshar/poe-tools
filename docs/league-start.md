@@ -22,8 +22,8 @@ Do these once poe.ninja lists the new league.
 - [ ] **The site has switched.** The header shows the new league's name. If it doesn't within an hour, look at
   `/refreshes`. The site follows whichever league poe.ninja lists first.
 - [ ] **The game data was copied.** Admin shows a patch named after the league, tagged "current" and "needs review".
-- [ ] **The wiki was read.** This happens by itself within 6 hours. To do it now, press "Update from the wiki now" in Admin.
-  Then check the PoE Wiki section of `/refreshes`.
+- [ ] **The wiki was read.** This happens by itself within 6 hours. To do it now, log in to Admin and press Refresh next to PoE Wiki
+  on `/refreshes`. Then check the PoE Wiki section there.
 - [ ] **Rebuild the gem data**, in the repository folder on your PC:
 
   ```bash

@@ -1,4 +1,5 @@
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -9,10 +10,11 @@ from .ingest import run_fetch
 from .ninja import NinjaClient
 from .scry_sources import sync_sources
 from .wiki import WikiClient
-from .wiki_sync import is_due, run_sync
+from .wiki_sync import SOURCE as WIKI, is_due, run_sync
 
 log = logging.getLogger(__name__)
 _client: NinjaClient | None = None
+running = threading.Lock()  # held by the host's scheduler and the buttons on /refreshes, so they don't overlap
 
 
 def fetch_job() -> None:
@@ -49,6 +51,25 @@ def run_due() -> None:
             job()
         except Exception:  # one broken job shouldn't stop the others
             log.exception("%s failed", job.__name__)
+
+
+def refresh_now(source: str) -> None:
+    """Refresh one of REFRESHES (refreshes.py) whether or not it is due."""
+    with SessionLocal() as session:
+        if source == "poe.ninja":
+            client = NinjaClient()  # a new one, so that prices are read even if poe.ninja says nothing changed
+            try:
+                run_fetch(session, client)
+            finally:
+                client.close()
+        elif source == WIKI:
+            client = WikiClient()
+            try:
+                run_sync(session, client)
+            finally:
+                client.close()
+        else:
+            sync_sources(session, force=True, only=source)
 
 
 def start_scheduler() -> BackgroundScheduler:

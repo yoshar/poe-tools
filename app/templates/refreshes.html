@@ -2,8 +2,11 @@
 {% block title %}Refreshes · PoE Tools{% endblock %}
 {% macro when(t) %}<time datetime="{{ t.isoformat() }}">{{ t.strftime('%Y-%m-%d %H:%M UTC') }}</time>{% endmacro %}
 {% set labels = {"ok": "OK", "running": "Running now", "waiting": "Not run yet", "failed": "Failed", "late": "Late", "check": "Needs a look"} %}
+{% macro refresh_button(source, label) %}<form method="post" action="/admin/refresh" class="refresh-form"><input type="hidden" name="source" value="{{ source }}"><button type="submit">{{ label }}</button></form>{% endmacro %}
 {% block content %}
 <h1>Refreshes</h1>
+{% if busy %}<p class="warn">A refresh was already running, so yours wasn't started. Try again in a minute.</p>{% endif %}
+{% if is_admin %}{{ refresh_button("all", "Refresh all") }}{% endif %}
 {% if not scheduler_on %}<p class="warn">Automatic refreshes are turned off (RUN_SCHEDULER).</p>{% endif %}
 {% if patch and patch.needs_review %}
 <p class="warn">{{ patch.name }} started and its game data was copied from the last league. Go through it, then mark it as reviewed in <a href="/admin/patches/{{ patch.id }}">Admin</a>.</p>
@@ -11,7 +14,7 @@
 
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Source</th><th>Status</th><th>Last success</th><th>Next due</th><th>Last 7 days</th></tr></thead>
+  <thead><tr><th>Source</th><th>Status</th><th>Last success</th><th>Next due</th><th>Last 7 days</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for s in statuses %}
     <tr>
@@ -21,6 +24,7 @@
       <td class="nowrap">{% if s.last_ok %}{{ when(s.last_ok) }}{% else %}never{% endif %}</td>
       <td class="nowrap">{% if s.next_due %}{{ when(s.next_due) }}{% elif not s.every %}by hand{% endif %}</td>
       <td class="nowrap">{% if s.every %}{{ s.ok_count }} ok, {{ s.failed_count }} failed{% endif %}</td>
+      {% if is_admin %}<td>{% if s.source %}{{ refresh_button(s.source, 'Refresh') }}{% endif %}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
@@ -57,7 +61,7 @@
 {% endif %}
 {% endfor %}
 
-<p class="small muted">To refresh something now, use the buttons in <a href="/admin">Admin</a>. What to do at the start of a league is in
+<p class="small muted">{% if not is_admin %}To refresh something now, <a href="/admin/login">log in</a> and come back to this page. {% endif %}What to do at the start of a league is in
   <a href="https://github.com/yoshar/poe-tools/blob/main/docs/league-start.md" target="_blank" rel="noopener">the league start checklist</a>.</p>
 {% endblock %}
 {% block scripts %}<script src="{{ static_url('refreshes.js') }}"></script>{% endblock %}

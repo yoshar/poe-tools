@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import refreshes, wiki_sync
+from app import refreshes, scheduler, scry_sources, wiki_sync
 from app.models import FetchLog, KingsmarchReward, League, Patch, utcnow
 from app.refreshes import REFRESHES, header_warning, statuses
 from app.saved import forget
@@ -110,3 +110,48 @@ def test_page_and_header(session):
         forget()  # the header is remembered for a minute
         assert "&lt;b&gt;boom" in tc.get("/refreshes").text
         assert "⚠ Check poe.ninja" in tc.get("/").text
+
+
+def test_refresh_buttons(monkeypatch):
+    from app.main import app
+    from app.routers import admin
+
+    ran = []
+    monkeypatch.setattr(admin, "refresh_now", ran.append)
+    sources = [r.source for r in REFRESHES]
+    with TestClient(app) as tc:
+        assert "refresh-form" not in tc.get("/refreshes").text
+        assert "/admin/login" in str(tc.post("/admin/refresh", data={"source": "all"}).url) and ran == []
+        tc.post("/admin/login", data={"password": "test-pass"})
+        page = tc.get("/refreshes").text
+        assert all(f'name="source" value="{s}"' in page for s in ["all", *sources])
+        assert tc.post("/admin/refresh", data={"source": "poedb"}).url.path == "/refreshes" and ran == ["poedb"]
+        tc.post("/admin/refresh", data={"source": "all"})
+        assert ran == ["poedb", *sources]
+        assert tc.post("/admin/refresh", data={"source": "nope"}).status_code == 400
+        with scheduler.running:
+            assert "already running" in tc.post("/admin/refresh", data={"source": "wiki"}).text
+        assert len(ran) == 1 + len(sources)
+        tc.post("/admin/refresh", data={"source": "wiki"})  # the lock was let go
+        assert ran[-1] == "wiki"
+
+
+@pytest.mark.parametrize("source", [r.source for r in REFRESHES])
+def test_refresh_now_reads_only_that_source_even_when_not_due(session, monkeypatch, source):
+    def refused(*args, **kwargs):
+        raise RuntimeError("refused")
+
+    class Refuses:
+        def __getattr__(self, name):
+            return (lambda: None) if name == "close" else refused
+
+    session.add(Patch(name="Now", is_current=True))
+    for r in REFRESHES:
+        log(session, r.source, 1)
+    monkeypatch.setattr(scheduler, "NinjaClient", Refuses)
+    monkeypatch.setattr(scheduler, "WikiClient", Refuses)
+    monkeypatch.setattr(scry_sources, "SOURCES", [(name, sync, Refuses) for name, sync, _ in scry_sources.SOURCES])
+    scheduler.refresh_now(source)
+    session.expire_all()
+    failed = session.query(FetchLog).filter_by(ok=False).all()
+    assert [x.source for x in failed] == [source] and "refused" in failed[0].message

@@ -41,7 +41,7 @@ Path of Exile (PoE1) analysis pages that update themselves from [poe.ninja](http
 - [Data sources](docs/data-sources.md): every source, what it feeds, and which data is weak.
 
 Whether each refresh happened is on the site's **/refreshes** page. When one fails, is late, or finds something for you
-to check, a warning shows in the header of every page.
+to check, a warning shows in the header of every page. Logged in to Admin, you can refresh each source, or all of them, there.
 
 ## How it works
 

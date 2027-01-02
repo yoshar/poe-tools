@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_session
 from ..ingest import current_league, refresh_currency
+from ..auth import is_admin
 from ..models import League
 from ..ninja import NinjaClient
 from ..patches import current_patch
@@ -77,12 +78,13 @@ def index(request: Request):
 
 
 @router.get("/refreshes", response_class=HTMLResponse)
-def refreshes_page(request: Request, session: Session = Depends(get_session)):
+def refreshes_page(request: Request, busy: bool = False, session: Session = Depends(get_session)):
     """Whether each outside source was refreshed when it should have been."""
     return templates.TemplateResponse(
         request,
         "refreshes.html",
         {"statuses": statuses(session), "checks_in": checks_in, "patch": current_patch(session),
+         "is_admin": is_admin(request), "busy": busy,
          "scheduler_on": settings.run_scheduler or settings.refresh_token is not None},
     )
 
